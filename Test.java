@@ -1,6 +1,12 @@
 package cz.pohadky.mujkoutek;
 class Test {
  public static void main(String[] args){
+    String frame=Preview.stamp("krtek",100,123);
+    assert frame.equals(Preview.stamp("krtek",100,123));
+    assert !frame.equals(Preview.stamp("krtek",100,124));
+    assert !frame.equals(Preview.stamp("krtek",101,123));
+    assert !frame.equals(Preview.stamp("jiny",100,123));
+    assert Preview.stamp("krtek",100,0)==null;
     java.util.Map<String,String> art=new java.util.HashMap<>();
     art.put("krtek.01-fanart.jpg","art");
     assert Covers.find(art,"Krtek.01.mkv").equals("art");

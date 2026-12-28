@@ -10,6 +10,16 @@ Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrán
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
 
+## Připravovaná aktualizace po 1.5 – náhled přímo z videa
+
+Odemkněte rodičovské nastavení PINem, zavřete nabídku a podržte obrázek pohádky. Klikněte na **Z videa**. U této pohádky se zruší ruční obal a aplikace bude používat snímek z videa i po restartu. Automatické hledání ji přeskočí. Ostatní díly se stejným názvem si ponechají své obaly. Sdílený obrázek TMDB se proto z mezipaměti nemaže.
+
+Pro návrat podržte obrázek a zvolte **Automaticky**. Pokud obal chybí, obnovte knihovnu se zapnutým stahováním. Také můžete rovnou vyhledat a vybrat jiný obal.
+
+Hotové obrázky se načítají odděleně od výběru snímků. Výběr začne až po 110 ms na stále zobrazené kartě. Spuštění videa zneplatní čekající práci bez čekání na dekodér. Už zahájený systémový požadavek na snímek může doběhnout. Paměť obrázků zabírá nejvýše osminu dostupné haldy, maximálně 32 MiB. Při načtení knihovny se disková mezipaměť snímků promaže na 48 MiB. Klíč tvoří URI, velikost a čas změny videa. Bez času změny se snímek na disk neukládá.
+
+Na tabletu ověřte změnu u jednoho dílu, restart, návrat k automatice a spuštění videa během rychlého posouvání při prvním i opakovaném průchodu. Přibalené APK je zatím vydaná verze 1.5.
+
 ## Verze 1.5 – název a obal přímo z knihovny
 
 Po zadání PINu zavřete rodičovskou nabídku. Dokud svítí otevřený zámek, podržte obrázek pohádky. Otevře se vyhledávání obalu přímo pro vybrané video. Krátké kliknutí dál spouští přehrávání.

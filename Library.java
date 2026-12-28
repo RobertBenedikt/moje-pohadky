@@ -28,12 +28,32 @@ public class Library extends Activity {
  boolean favorites,authorized,loading,failed;
  volatile int generation;int scroll;
  String query="";
- final ExecutorService scan=Executors.newSingleThreadExecutor(),images=Executors.newFixedThreadPool(2);
- final LruCache<String,Bitmap> cache=new LruCache<>(32);
+ final ThreadFactory background=task->new Thread(()->{
+    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+    task.run();
+ },"preview");
+ final ExecutorService scan=Executors.newSingleThreadExecutor(),
+    images=Executors.newFixedThreadPool(2,background),
+    sampling=Executors.newSingleThreadExecutor(background);
+ final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>((int)Math.min(32L<<20,Runtime.getRuntime().maxMemory()/8)){
+    protected int sizeOf(String key,Bitmap image){return image.getAllocationByteCount();}
+ };
+ volatile int playbackEpoch;
+ boolean fromVideo(Movie m){return prefs.getBoolean("frame:"+m.key,false);}
+ File frames(){return new File(getCacheDir(),"frames");}
+ void trimFrames(){
+    File[] files=frames().listFiles();
+    if(files==null)return;
+    Map<File,Long> times=new HashMap<>();
+    for(File f:files)times.put(f,f.lastModified());
+    Arrays.sort(files,(a,b)->Long.compare(times.get(b),times.get(a)));
+    long bytes=0;
+    for(File f:files)if((bytes+=f.length())>48L*1024*1024)f.delete();
+ }
  final ArrayList<Movie> all=new ArrayList<>(),shown=new ArrayList<>();
  static class Movie{
     volatile String title;
-    String key,folder,match,filename,art;Uri uri;
+    String stamp,key,folder,match,filename,art;Uri uri;
     Movie(Uri u,String name,String dir){
         filename=name;uri=u;key=u.toString();folder=dir;
     }
@@ -341,7 +361,7 @@ public class Library extends Activity {
     boolean enabled=prefs.getBoolean("online",false);
     downloads.execute(()->{
         if(token!=generation)return;
-        File dir=covers();dir.mkdirs();Online.clean(dir,!enabled);
+        trimFrames();File dir=covers();dir.mkdirs();Online.clean(dir,!enabled);
         synchronized(Online.class){Online.clean(manualDir(),false);}
         if(!enabled||items.isEmpty())return;
         Hunt h=new Hunt(items.size());
@@ -354,7 +374,7 @@ public class Library extends Activity {
                 String lookupTitle=m.title;
                 String selected=prefs.getString(chosenKey(m),null);
                 File file=selected==null?new File(dir,Online.id(lookupTitle)):chosenFile(m);
-                if(selected==null&&m.art!=null)h.local++;
+                if(fromVideo(m)||selected==null&&m.art!=null)h.local++;
                 else if(selected==null&&!Titles.lookupAllowed(lookupTitle))h.missing++;
                 else if(Online.fresh(file)){
                     if(file.length()>0)h.stored++;else h.missing++;
@@ -363,7 +383,7 @@ public class Library extends Activity {
                     byte[] data=selected==null?Online.download(lookupTitle):Online.picture(selected);
                     if(token!=generation)return;
                     synchronized(Online.class){
-                        if(selected==null||selected.equals(prefs.getString(chosenKey(m),null))){
+                        if(!fromVideo(m)&&(selected==null||selected.equals(prefs.getString(chosenKey(m),null)))){
                             file.getParentFile().mkdirs();
                             Online.save(file,data);
                         }
@@ -457,7 +477,7 @@ public class Library extends Activity {
     LinearLayout rows=line(true);ScrollView sc=new ScrollView(this);sc.addView(rows);
     panel.addView(sc,-1,Math.min(dp(280),getResources().getDisplayMetrics().heightPixels/3));
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(m.filename).setView(panel)
-        .setPositiveButton("Hledat",null).setNeutralButton("Původní obal",null)
+        .setPositiveButton("Hledat",null).setNeutralButton(fromVideo(m)?"Automaticky":"Z videa",null)
         .setNegativeButton(direct?"Zavřít":"Zpět",(d,i)->{if(!direct&&unlocked())pickMovie();}).create();
     parent=dialog;dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);dialog.setOnDismissListener(d->selectionId++);dialog.show();
     title.addTextChangedListener(new android.text.TextWatcher(){
@@ -468,7 +488,7 @@ public class Library extends Activity {
         }
         public void afterTextChanged(android.text.Editable e){}
     });
-    dialog.getButton(-3).setOnClickListener(v->saveSelection(m,null,null,dialog));
+    dialog.getButton(-3).setOnClickListener(v->saveSelection(m,null,null,dialog,!fromVideo(m)));
     Runnable searchNow=()->{
         if(!unlocked()){lockParent();return;}
         String term=title.getText().toString().trim();
@@ -498,7 +518,7 @@ public class Library extends Activity {
                         LinearLayout card=line(false);card.setBackground(bg(CARD,14));
                         ImageView pic=new ImageView(this);pic.setImageBitmap(bitmap);
                         card.addView(pic,dp(132),dp(112));flex(card,text(label,14,WHITE));
-                        card.setOnClickListener(v->saveSelection(m,path,data,dialog));
+                        card.setOnClickListener(v->saveSelection(m,path,data,dialog,false));
                         rows.addView(card,-1,-2);gap(rows,6);
                     });
                 }
@@ -515,7 +535,7 @@ public class Library extends Activity {
     title.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
     title.setOnEditorActionListener((v,id,event)->{searchNow.run();return true;});
  }
- void saveSelection(Movie m,String path,byte[] data,AlertDialog dialog){
+ void saveSelection(Movie m,String path,byte[] data,AlertDialog dialog,boolean frame){
     if(!unlocked()){lockParent();return;}
     dialog.dismiss();selectionId++;
     manual.execute(()->{
@@ -525,15 +545,15 @@ public class Library extends Activity {
                 File target=chosenFile(m);
                 if(path==null){
                     if(target.exists()&&!target.delete())throw new java.io.IOException();
-                    prefs.edit().remove(chosenKey(m)).apply();
+                    prefs.edit().remove(chosenKey(m)).putBoolean("frame:"+m.key,frame).apply();
                 }else{
                     Online.save(target,data);
-                    prefs.edit().putString(chosenKey(m),path).apply();
+                    prefs.edit().putString(chosenKey(m),path).remove("frame:"+m.key).apply();
                 }
             }
             runOnUiThread(()->{
                 if(isDestroyed())return;
-                redraw(m);toast(path==null?"Obnoven původní náhled.":"Obal uložen.");
+                redraw(m);toast(frame?"Náhled z videa.":path==null?"Automatický výběr obnoven.":"Obal uložen.");
             });
         }catch(Exception e){runOnUiThread(()->toast("Obal se nepodařilo změnit."));}
     });
@@ -580,7 +600,7 @@ public class Library extends Activity {
                 int start=items.size();
                 Map<String,String> art=new HashMap<>();
                 Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,dir[0]);
-                try(Cursor c=getContentResolver().query(children,new String[]{Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_MIME_TYPE},null,null,null)){
+                try(Cursor c=getContentResolver().query(children,new String[]{Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_MIME_TYPE,Document.COLUMN_SIZE,Document.COLUMN_LAST_MODIFIED},null,null,null)){
                     if(c==null){error=true;continue;}
                     while(c.moveToNext()&&token==generation){
                         String id=c.getString(0),name=c.getString(1),mime=c.getString(2);
@@ -588,7 +608,11 @@ public class Library extends Activity {
                         if(Document.MIME_TYPE_DIR.equals(mime))dirs.add(new String[]{id,name});
                         else if(name.toLowerCase(Locale.ROOT).matches(".*[.](jpg|jpeg|png|webp)"))
                             art.put(name.toLowerCase(Locale.ROOT),DocumentsContract.buildDocumentUriUsingTree(tree,id).toString());
-                        else if(Titles.video(name,mime))items.add(new Movie(DocumentsContract.buildDocumentUriUsingTree(tree,id),name,dir[1]));
+                        else if(Titles.video(name,mime)){
+                            Movie movie=new Movie(DocumentsContract.buildDocumentUriUsingTree(tree,id),name,dir[1]);
+                            movie.stamp=Preview.stamp(movie.key,c.getLong(3),c.getLong(4));
+                            items.add(movie);
+                        }
                     }
                 }catch(Exception e){error=true;}
                 for(int i=start;i<items.size();i++){
@@ -652,31 +676,64 @@ public class Library extends Activity {
         Bitmap b=cache.get(m.key);
         if(b!=null){show(b);return;}
         cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);cover.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
-        int token=generation;
+        if(video!=null)return;
+        int token=generation,epoch=playbackEpoch;
         images.execute(()->{
-            if(item!=m||token!=generation)return;
+            if(stale(currentBind,token,epoch))return;
             Bitmap result=null;
+            if(!fromVideo(m)){
+                try{
+                    if(prefs.contains(chosenKey(m))){
+                        File chosen=chosenFile(m);
+                        if(Online.fresh(chosen))result=readCover(Uri.fromFile(chosen).toString());
+                    }
+                }catch(Exception ignored){}
+                if(result==null)result=readCover(m.art);
+                if(result==null&&prefs.getBoolean("online",false))try{
+                    File file=new File(covers(),Online.id(m.title));
+                    if(Online.fresh(file)&&file.length()>0)result=readCover(Uri.fromFile(file).toString());
+                }catch(Exception ignored){}
+            }
+            if(result!=null){deliver(m,result,currentBind,token,epoch);return;}
+            File frame=null;
             try{
-                File chosen=chosenFile(m);
-                if(prefs.contains(chosenKey(m))&&Online.fresh(chosen))
-                    result=readCover(Uri.fromFile(chosen).toString());
+                if(m.stamp!=null){
+                    frame=new File(frames(),Online.id(m.stamp)+".jpg");
+                    if(frame.isFile())result=BitmapFactory.decodeFile(frame.getPath());
+                }
             }catch(Exception ignored){}
-            if(result==null)result=readCover(m.art);
-            if(result==null&&prefs.getBoolean("online",false))try{
-                File file=new File(covers(),Online.id(m.title));
-                if(Online.fresh(file)&&file.length()>0)result=readCover(Uri.fromFile(file).toString());
-            }catch(Exception ignored){}
-            if(result==null)result=sample(m,token);
-            final Bitmap chosen=result;
-            if(chosen!=null)runOnUiThread(()->{
-                if(token!=generation)return;
-                if(binding!=currentBind||item!=m)return;
-                cache.put(m.key,chosen);
-                if(item==m)show(chosen);
-            });
+            if(result!=null){deliver(m,result,currentBind,token,epoch);return;}
+            final File target=frame;
+            // Decode video only for tiles that stay visible after scrolling.
+            timer.postDelayed(()->{
+                if(stale(currentBind,token,epoch)||!isAttachedToWindow()||sampling.isShutdown())return;
+                sampling.execute(()->{
+                    if(stale(currentBind,token,epoch))return;
+                    Bitmap shot=sample(m,token,currentBind,epoch);
+                    if(shot==null||stale(currentBind,token,epoch))return;
+                    deliver(m,shot,currentBind,token,epoch);
+                    if(target!=null&&epoch==playbackEpoch)try{
+                        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+                        if(shot.compress(Bitmap.CompressFormat.JPEG,90,bytes)){
+                            target.getParentFile().mkdirs();
+                            Online.save(target,bytes.toByteArray());
+                        }
+                    }catch(Exception ignored){}
+                });
+            },110);
         });
     }
-    Bitmap sample(Movie m,int token){
+    boolean stale(int id,int token,int epoch){
+        return binding!=id||token!=generation||epoch!=playbackEpoch;
+    }
+    void deliver(Movie m,Bitmap image,int id,int token,int epoch){
+        runOnUiThread(()->{
+            if(stale(id,token,epoch))return;
+            cache.put(m.key,image);
+            show(image);
+        });
+    }
+    Bitmap sample(Movie m,int token,int id,int epoch){
         MediaMetadataRetriever r=new MediaMetadataRetriever();
         Bitmap best=null;
         double high=-1;
@@ -686,7 +743,7 @@ public class Library extends Activity {
             try{ms=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));}
             catch(NumberFormatException ignored){}
             for(int percent:new int[]{32,55,18,72,43}){
-                if(item!=m||token!=generation)break;
+                if(stale(id,token,epoch))break;
                 long at=ms>0?ms*10L*percent:percent*500000L;
                 try{
                     Bitmap raw=Build.VERSION.SDK_INT>=27?r.getScaledFrameAtTime(at,2,480,270):r.getFrameAtTime(at,2);
@@ -761,7 +818,7 @@ public class Library extends Activity {
  }
  void play(Movie m){
     lockParent();
-    scroll=grid.getFirstVisiblePosition();current=m;saved=prefs.getInt("pos"+m.key,0);drag=false;
+    playbackEpoch++;scroll=grid.getFirstVisiblePosition();current=m;saved=prefs.getInt("pos"+m.key,0);drag=false;
     FrameLayout screen=new FrameLayout(this);screen.setBackgroundColor(Color.BLACK);
     VideoView v=video=new VideoView(this);screen.addView(v,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
     screen.setOnClickListener(x->{if(controls.getVisibility()==0&&v.isPlaying())controls.setVisibility(8);else reveal();});
@@ -820,5 +877,5 @@ public class Library extends Activity {
     if(video!=null)finishMovie(false);
     super.onStop();
  }
- protected void onDestroy(){timer.removeCallbacks(tick);generation++;release();scan.shutdownNow();images.shutdownNow();downloads.shutdownNow();selectionId++;manual.shutdownNow();super.onDestroy();}
+ protected void onDestroy(){timer.removeCallbacks(tick);generation++;release();scan.shutdownNow();images.shutdownNow();sampling.shutdownNow();downloads.shutdownNow();selectionId++;manual.shutdownNow();super.onDestroy();}
 }
