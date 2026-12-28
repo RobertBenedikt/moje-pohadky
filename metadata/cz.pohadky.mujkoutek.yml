@@ -5,6 +5,6 @@ WebSite: https://github.com/RobertBenedikt/moje-pohadky
 Name: Moje pohádky
 Summary: Obrázková knihovna místních videí pro děti
 Description: |-
-  Vybírejte pohádky podle náhledů, hledejte bez diakritiky a označte oblíbené hvězdičkou. Přehrávač si pamatuje místo přerušení. Rodič vybere složku na SD kartě nebo v telefonu. Pro změnu složky podržte název aplikace a zadejte PIN.
-CurrentVersion: '1.0'
-CurrentVersionCode: 1
+  Vybírejte pohádky podle náhledů, hledejte bez diakritiky a označte oblíbené hvězdičkou. Přehrávač si pamatuje místo přerušení. Rodič vybere složku na SD kartě nebo v telefonu. Sovička Luna provází děti knihovnou. Pro změnu velikosti náhledů nebo složky podržte název aplikace a zadejte PIN.
+CurrentVersion: '1.1'
+CurrentVersionCode: 2

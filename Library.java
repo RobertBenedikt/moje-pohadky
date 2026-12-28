@@ -60,10 +60,12 @@ public class Library extends Activity {
  }
  void home(){
     if(grid!=null)grid.setAdapter(null);
-    root=line(true);root.setBackgroundColor(BG);root.setPadding(dp(12),dp(8),dp(12),0);
+    root=line(true);root.setPadding(dp(12),dp(8),dp(12),0);
     root.setFocusableInTouchMode(true);
     LinearLayout head=line(false);
-    TextView title=text("☾  Moje pohádky",23,GOLD);
+    head.addView(new Night(this,true),dp(60),dp(60));
+    TextView title=text("Moje pohádky",23,GOLD);
+    title.setContentDescription("Moje pohádky. Podrž pro nastavení rodičů.");
     title.setGravity(Gravity.CENTER_VERTICAL);title.setMinHeight(dp(54));
     title.setOnLongClickListener(v->{ask(false);return true;});
     flex(head,title);
@@ -86,21 +88,24 @@ public class Library extends Activity {
     gap(root,10);message=text("",16,MINT);root.addView(message,-1,-2);
     if(!prefs.contains("tree")){
         ScrollView sv=new ScrollView(this);sv.setFillViewport(true);LinearLayout welcome=line(true);
-        ImageView icon=new ImageView(this);icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
-        welcome.addView(icon,dp(100),dp(100));gap(welcome,12);
-        welcome.addView(text("Vítej v kině!",28,GOLD));
+        Night icon=new Night(this,true);
+        welcome.addView(icon,dp(168),dp(168));gap(welcome,12);
+        welcome.addView(text("Ahoj, já jsem sovička Luna!",28,GOLD));
         welcome.addView(text("Popros rodiče, aby vybrali složku s pohádkami.",18,WHITE));
         gap(welcome,18);welcome.addView(button("Nastavit knihovnu",MINT,()->ask(false)));
         gap(welcome,14);welcome.addView(text("Rodiče později otevřou nastavení podržením názvu aplikace nahoře.",14,WHITE));
         sv.addView(welcome);root.addView(sv,-1,0);((LinearLayout.LayoutParams)sv.getLayoutParams()).weight=1;
         grid=null;
     }else{
-        grid=new GridView(this);grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(dp(140));
+        grid=new GridView(this);grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(dp(previewWidth()));
         grid.setHorizontalSpacing(dp(10));grid.setVerticalSpacing(dp(12));grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setAdapter(cards);root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
         filter();grid.setSelection(scroll);
     }
-    setContentView(root);root.requestFocus();
+    FrameLayout scene=new FrameLayout(this);
+    scene.addView(new Night(this,false),-1,-1);
+    scene.addView(root,-1,-1);
+    setContentView(scene);root.requestFocus();
  }
  String hash(String pin,String salt){
     try{return Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest((salt+pin).getBytes("UTF-8")),Base64.NO_WRAP);}
@@ -132,13 +137,34 @@ public class Library extends Activity {
         d.dismiss();
         if(change){toast("PIN je změněný.");return;}
         if(!prefs.contains("tree")){pick();return;}
-        AlertDialog settings=new AlertDialog.Builder(this).setTitle("Pro rodiče")
-          .setMessage(DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("tree",""))))
-          .setPositiveButton("Vybrat složku",(x,i)->pick()).setNeutralButton("Změnit PIN",(x,i)->ask(true))
-          .setNegativeButton("Zavřít",null).show();
-        parent=settings;
+        parent=new AlertDialog.Builder(this).setTitle("Pro rodiče")
+          .setItems(new String[]{"Velikost náhledů · "+sizes[sizeIndex()],"Vybrat složku · "+DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("tree",""))),"Změnit PIN"},(x,i)->{
+              if(i==0) chooseSize();
+              else if(i==1) pick();
+              else ask(true);
+          }).setNegativeButton("Zavřít",null).show();
     });
     parent=d;
+ }
+ final String[] sizes={"Malé","Střední","Velké","Největší"};
+
+ int sizeIndex(){return Preview.index(prefs.getInt("previewSize",1));}
+ int previewWidth(){return Preview.width(sizeIndex());}
+ void chooseSize(){
+    parent=new AlertDialog.Builder(this).setTitle("Velikost náhledů")
+        .setSingleChoiceItems(sizes,sizeIndex(),null)
+        .setNegativeButton("Zrušit",null)
+        .setPositiveButton("Uložit",(dialog,which)->{
+            int index=((AlertDialog)dialog).getListView().getCheckedItemPosition();
+            if(index<0||index>=sizes.length)return;
+            prefs.edit().putInt("previewSize",index).apply();
+            if(grid!=null){
+                int first=grid.getFirstVisiblePosition();
+                grid.setColumnWidth(dp(previewWidth()));
+                cards.notifyDataSetChanged();
+                grid.setSelection(first);
+            }
+        }).show();
  }
  AlertDialog parent;
  EditText digits(String hint){
@@ -210,11 +236,18 @@ public class Library extends Activity {
     volatile Movie item;
     Tile(){
         super(Library.this);setOrientation(VERTICAL);setBackground(bg(CARD,16));
-        FrameLayout top=new FrameLayout(Library.this);
+        FrameLayout top=new FrameLayout(Library.this){
+            protected void onMeasure(int widthSpec,int heightSpec){
+                int w=MeasureSpec.getSize(widthSpec);
+                super.onMeasure(widthSpec,MeasureSpec.makeMeasureSpec(Preview.height(w,dp(78)),MeasureSpec.EXACTLY));
+            }
+        };
+        top.setBackground(bg(0xff211e46,18));top.setClipToOutline(true);
         top.addView(cover,-1,-1);top.addView(star,new FrameLayout.LayoutParams(dp(50),dp(50),Gravity.END|Gravity.TOP));
-        star.setTextSize(25);addView(top,-1,dp(116));
+        star.setTextSize(25);addView(top,-1,-2);
         title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setPadding(dp(6),0,dp(6),0);
-        addView(title,-1,dp(52));addView(resume,-1,dp(26));
+        title.setMinHeight(dp(52));addView(title,-1,-2);
+        resume.setPadding(0,0,0,dp(8));addView(resume,-1,-2);
         setOnClickListener(v->play(item));star.setOnClickListener(v->{
             prefs.edit().putBoolean("star"+item.key,!fav(item)).apply();filter();
         });

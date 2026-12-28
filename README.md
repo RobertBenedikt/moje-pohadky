@@ -1,6 +1,6 @@
-# Moje pohádky 1.0
+# Moje pohádky 1.1
 
-[Stáhnout Moje pohádky 1.0 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
+[Stáhnout Moje pohádky 1.1 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
 
 Android 6 a novější. Otevři Nastavit knihovnu, nastav čtyřmístný PIN a potvrď ho. Vyber konkrétní složku s pohádkami na SD kartě a potvrď Použít tuto složku. Na nových verzích Androidu nelze vybrat kořen karty.
 
@@ -10,5 +10,16 @@ Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrán
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
 
+## Sovička Luna a velikost náhledů
+
+Sovička Luna na měsíci vítá děti při prvním spuštění a doprovází je v záhlaví knihovny. Hvězdy a obláčky se kreslí přímo v aplikaci. Při přehrávání zůstává pozadí černé.
+
+Po výběru složky podržte název **Moje pohádky**, zadejte rodičovský PIN a vyberte **Velikost náhledů**. Zvolte Malé, Střední, Velké nebo Největší a potvrďte **Uložit**. Změnu uvidíte hned. Volba zůstává uložená v zařízení. Zrušit ponechá předchozí nastavení.
+
+Výchozí Střední zachovávají původní minimální šířku 140 dp. Ostatní velikosti používají 112, 200 a 280 dp. Počet sloupců závisí na šířce displeje, takže na úzkém telefonu mohou dvě volby vycházet stejně. Obrázek má poměr 16∶9 s minimální výškou 78 dp.
+
 ## Sestavení
-JDK 21, Eclipse ECJ 3.37, Android Build Tools 34 v PATH, zip. Proměnné ECJ a ANDROID ukazují na ecj.jar a android.jar API 28. KEY je cesta k vlastnímu úložišti klíčů a PASS jeho heslo. Spusť bash build.sh.
+
+Ověřeno s JDK 25, Android SDK 35, Build Tools 35.0.0 v PATH a zip. Nastavte ANDROID na cestu k platforms/android-35/android.jar. Příkaz `bash build.sh --unsigned` spustí testy názvů, PIN a rozměrů a vytvoří out/aligned.apk. Pro vydání použijte `bash build.sh` s KEY a PASS v soukromém prostředí podpisové stanice. Podepsaný soubor se do kořene kopíruje až po kontrole certifikátu. Soukromé soubory do repozitáře nepatří.
+
+Při testu aktualizace na tabletu ověřte zachování vybrané složky, oblíbených a rozkoukaných filmů, změnu všech velikostí v obou orientacích a opětovné spuštění aplikace.
