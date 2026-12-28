@@ -26,3 +26,14 @@ class Test(unittest.TestCase):
         self.assertEqual(lookup('Pohadky.S01E04.uvod',get),'/still.jpg')
     def test_camera(self):
         self.assertIsNone(lookup('VID_001',None))
+    def test_choices(self):
+        from covers import choices
+        def get(path,**params):
+            self.assertEqual(params['query'],'Krtek')
+            self.assertEqual(params['include_adult'],'false')
+            rows=[dict(media_type='movie',title='Krtek',release_date='2000-01-02',poster_path='/p.jpg',backdrop_path='/b.jpg')]
+            rows.extend([dict(rows[0],adult=True,poster_path='/bad.jpg'),
+                         dict(rows[0],release_date='2005',poster_path='/wrong.jpg'),
+                         dict(rows[0],poster_path='https://invalid/img.jpg')])
+            return dict(results=rows)
+        self.assertEqual([x['path'] for x in choices('Krtek (2000)',get)],['/b.jpg','/p.jpg'])

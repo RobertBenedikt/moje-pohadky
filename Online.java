@@ -57,7 +57,9 @@ final class Online {
     static byte[] download(String title)throws Exception{
         byte[] response=read("https://kliktel.cz/pohadky/cover",title.getBytes("UTF-8"),128);
         if(response==null)return new byte[0];
-        String path=new String(response,"UTF-8");
+        return picture(new String(response,"UTF-8"));
+    }
+    static byte[] picture(String path)throws IOException{
         if(!path.matches("/[A-Za-z0-9_-]{1,100}[.]jpg"))throw new IOException();
         byte[] image=read("https://image.tmdb.org/t/p/w500"+path,null,1500000);
         BitmapFactory.Options opts=new BitmapFactory.Options();

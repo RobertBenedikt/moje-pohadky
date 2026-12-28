@@ -19,3 +19,7 @@ Z kořene projektu s prostředím podle hlavního README spusťte následující
     java -ea -cp out/http cz.pohadky.mujkoutek.TestOnline 'Ledové království 2013' 'Prasátko Peppa S01E01' 'Tlapková patrola S01E01' 'VID_001'
 
 Dne 28. 12. 2026 prošly testy shody včetně nejednoznačných, chybných a dospělých výsledků. Z veřejného rozhraní se načetly obrázky filmu a obou dílů. VID_001 nevrátil žádný obrázek. Instalace na fyzickém tabletu zatím nebyla ověřena.
+
+### Ruční hledání od verze 1.4
+
+POST /pohadky/choices přijímá text jako /pohadky/cover a vrací pole JSON s popisem label a relativní cestou path. Nabízí nejvýše šest titulů, pro každý nejvýše jeden široký obrázek a jeden plakát, případně navíc snímek konkrétního dílu. Limity jsou sdílené s automatikou. Při nasazení 28. 12. 2026 vrátil dotaz Prasátko Peppa S01E01 pět voleb. Ověřen i původní endpoint s klientem 1.3.

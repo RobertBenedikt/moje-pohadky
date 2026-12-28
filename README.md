@@ -1,6 +1,6 @@
-# Moje pohádky 1.3
+# Moje pohádky 1.4
 
-[Stáhnout Moje pohádky 1.3 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
+[Stáhnout Moje pohádky 1.4 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
 
 Android 6 a novější. Otevři Nastavit knihovnu, nastav čtyřmístný PIN a potvrď ho. Vyber konkrétní složku s pohádkami na SD kartě a potvrď Použít tuto složku. Na nových verzích Androidu nelze vybrat kořen karty.
 
@@ -9,6 +9,13 @@ Klepnutím na obrázek spustíš video. Hvězdička na obrázku ukládá oblíbe
 Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrání nastavení uvnitř aplikace. Při zapomenutí PINu vymazání dat aplikace obnoví úvodní nastavení a smaže oblíbené a pozice. Videa na kartě zůstanou.
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
+
+## Verze 1.4 – Luna, ruční obaly a rodičovský zámek
+
+- Podržte název a zadejte PIN. Dalších pět minut stačí na název kliknout. Otevřený zámek ukazuje zbývající čas a kliknutím nastavení zamkne. Čas se neprodlužuje. Zamknutí nastane i po spuštění videa, opuštění aplikace nebo změně PINu. Neuložený výběr velikosti se zruší.
+- Pokud je automatické stahování zapnuté, při načtení knihovny Luna ukazuje procenta, počet zpracovaných videí a nových obalů. Souhrn zůstává 12 sekund a lze ho zavřít kliknutím. Rozlišuje nové, uložené a místní obaly, chybějící shody, chyby i nedokončené položky. Po výpadku zkuste ↻.
+- V rodičovském menu zvolte **Vybrat obal pohádky**, najděte video, přepište název a klikněte na **Hledat**. Volitelně připojte rok nebo S01E01. Teprve hledání odešle tento dotaz přes KlikTel do TMDB, i když je automatika vypnutá. Obrázky se načítají z TMDB. Vybraný obrázek uložíte kliknutím. Tlačítko **Původní** ruční volbu odstraní.
+- Ručně vybraný obal patří ke konkrétnímu videu. Má přednost před obrázkem ve složce, automatickou shodou i snímkem. Soubor videa ani místní obrázky se nemění. Vypnutí automatiky nemaže ruční volbu. Po vypršení platnosti obrázku jej automatika obnoví podle uloženého výběru, pokud je zapnutá.
 
 ## Verze 1.3 – automatické obaly
 
@@ -41,4 +48,4 @@ Při testu aktualizace na tabletu ověřte zachování vybrané složky, oblíbe
 
 ## Verze 1.2 – místní obaly
 
-K souboru Krtek.01.mp4 lze do stejné složky uložit Krtek.01.jpg, Krtek.01-fanart.jpg nebo Krtek.01-poster.jpg (v tomto pořadí). Podporovány jsou JPG, JPEG, PNG a WebP. Po přidání obnovte knihovnu šipkou ↻. Když obal chybí nebo nejde dekódovat, aplikace porovná až pět snímků podle jasu, kontrastu a barevnosti. Pokud nevyhoví žádný, zůstane ikona. Při vypnutém TMDB aplikace žádné názvy neodesílá.
+K souboru Krtek.01.mp4 lze do stejné složky uložit Krtek.01.jpg, Krtek.01-fanart.jpg nebo Krtek.01-poster.jpg (v tomto pořadí). Podporovány jsou JPG, JPEG, PNG a WebP. Po přidání obnovte knihovnu šipkou ↻. Když obal chybí nebo nejde dekódovat, aplikace porovná až pět snímků podle jasu, kontrastu a barevnosti. Pokud nevyhoví žádný, zůstane ikona. Při vypnuté automatice se odesílá jen dotaz, který rodič spustí ručně.

@@ -61,6 +61,7 @@ public class Library extends Activity {
  }
  void home(){
     if(grid!=null)grid.setAdapter(null);
+    if(root!=null)root.removeCallbacks(dismissBanner);
     root=line(true);root.setPadding(dp(12),dp(8),dp(12),0);
     root.setFocusableInTouchMode(true);
     head=line(false);
@@ -68,8 +69,14 @@ public class Library extends Activity {
     TextView title=text("Moje pohádky",23,GOLD);
     title.setContentDescription("Moje pohádky. Podrž pro nastavení rodičů.");
     title.setGravity(Gravity.CENTER_VERTICAL);title.setMinHeight(dp(54));
-    title.setOnLongClickListener(v->{ask(false);return true;});
+    title.setOnLongClickListener(v->{if(sizePanel==null)ask(false);return true;});
+    title.setOnClickListener(v->{if(unlocked()&&sizePanel==null)settings();});
     flex(head,title);
+    unlock=button("🔓",MINT,this::lockParent);
+    unlock.setTextSize(14);
+    unlock.setContentDescription("Rodičovské nastavení odemčeno. Kliknutím zamknout.");
+    unlock.setVisibility(View.GONE);head.addView(unlock);
+    if(unlocked()){timer.removeCallbacks(tick);tick.run();}
     TextView reload=button("↻",CARD,()->refresh());reload.setTextSize(25);reload.setContentDescription("Načíst znovu");
     head.addView(reload);root.addView(head,-1,-2);
     LinearLayout row=searchRow=line(false);
@@ -98,6 +105,7 @@ public class Library extends Activity {
         sv.addView(welcome);root.addView(sv,-1,0);((LinearLayout.LayoutParams)sv.getLayoutParams()).weight=1;
         grid=null;
     }else{
+        makeBanner();
         grid=new GridView(this);grid.setNumColumns(GridView.AUTO_FIT);grid.setColumnWidth(dp(previewWidth()));
         grid.setHorizontalSpacing(dp(10));grid.setVerticalSpacing(dp(12));grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setAdapter(cards);root.addView(grid,new LinearLayout.LayoutParams(-1,0,1));
@@ -112,7 +120,43 @@ public class Library extends Activity {
     try{return Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest((salt+pin).getBytes("UTF-8")),Base64.NO_WRAP);}
     catch(Exception e){throw new IllegalStateException(e);}
  }
+ final ParentTimer session=new ParentTimer();
+ final Handler timer=new Handler(Looper.getMainLooper());
+ TextView unlock;
+ boolean unlocked(){return session.seconds(SystemClock.elapsedRealtime())>0;}
+ final Runnable tick=new Runnable(){
+    public void run(){
+        int left=session.seconds(SystemClock.elapsedRealtime());
+        if(left==0){lockParent();return;}
+        unlock.setVisibility(View.VISIBLE);
+        unlock.setText(String.format(Locale.ROOT,"🔓 %d:%02d",left/60,left%60));
+        timer.postDelayed(this,1000);
+    }
+ };
+ void lockParent(){
+    session.lock();
+    timer.removeCallbacks(tick);
+    if(unlock!=null)unlock.setVisibility(View.GONE);
+    selectionId++;
+    if(parent!=null)parent.dismiss();
+    endPreview(false);
+ }
+ void settings(){
+    if(!unlocked()){lockParent();return;}
+    if(!prefs.contains("tree")){pick();return;}
+    parent=new AlertDialog.Builder(this).setTitle("Pro rodiče")
+      .setItems(new String[]{"Velikost náhledů · "+sizes[sizeIndex()],"Vybrat složku · "+DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("tree",""))),"Změnit PIN","Obaly a informace o TMDB","Vybrat obal pohádky"},(x,i)->{
+          if(!unlocked()){lockParent();return;}
+          if(i==0) chooseSize();
+          else if(i==1) pick();
+          else if(i==2) ask(true);
+          else if(i==3) onlineSettings();
+          else pickMovie();
+      }).setNeutralButton("Zamknout",(d,i)->lockParent()).setNegativeButton("Zavřít",null).show();
+ }
  void ask(boolean change){
+    if(!change&&unlocked()){settings();return;}
+    if(change&&!unlocked()){lockParent();return;}
     boolean create=change||!prefs.contains("pin");
     LinearLayout panel=line(true);panel.setPadding(dp(18),dp(10),dp(18),0);
     EditText first=digits("Čtyřmístný PIN"),again=digits("Zopakuj PIN");
@@ -120,6 +164,7 @@ public class Library extends Activity {
     AlertDialog d=new AlertDialog.Builder(this).setTitle(create?"Zvol rodičovský PIN":"PIN rodiče")
         .setView(panel).setNegativeButton("Zrušit",null).setPositiveButton("Pokračovat",null).create();
     d.show();d.getButton(-1).setOnClickListener(v->{
+        if(change&&!unlocked()){lockParent();return;}
         String pin=first.getText().toString();
         if(!Titles.pin(pin)){first.setError("Zadej čtyři číslice");return;}
         if(create){
@@ -136,15 +181,10 @@ public class Library extends Activity {
             prefs.edit().remove("tries").remove("wait").apply();
         }
         d.dismiss();
-        if(change){toast("PIN je změněný.");return;}
-        if(!prefs.contains("tree")){pick();return;}
-        parent=new AlertDialog.Builder(this).setTitle("Pro rodiče")
-          .setItems(new String[]{"Velikost náhledů · "+sizes[sizeIndex()],"Vybrat složku · "+DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("tree",""))),"Změnit PIN","Obaly a informace o TMDB"},(x,i)->{
-              if(i==0) chooseSize();
-              else if(i==1) pick();
-              else if(i==2) ask(true);
-              else onlineSettings();
-          }).setNegativeButton("Zavřít",null).show();
+        if(change){lockParent();toast("PIN je změněný. Nastavení zamčeno.");return;}
+        session.unlock(SystemClock.elapsedRealtime());
+        tick.run();
+        settings();
     });
     parent=d;
  }
@@ -157,7 +197,7 @@ public class Library extends Activity {
  void chooseSize(){
     if(grid==null||sizePanel!=null)return;
     root.requestFocus();
-    head.setVisibility(View.GONE);
+    banner.setVisibility(View.GONE);
     searchRow.setVisibility(View.GONE);
     sizePanel=line(true);
     sizePanel.setPadding(0,dp(6),0,dp(6));
@@ -204,11 +244,11 @@ public class Library extends Activity {
  }
  void endPreview(boolean saveSize){
     if(sizePanel==null)return;
-    if(saveSize)prefs.edit().putInt("previewSize",pendingSize).apply();
+    if(saveSize&&unlocked())prefs.edit().putInt("previewSize",pendingSize).apply();
     else resizeGrid(sizeIndex());
     root.removeView(sizePanel);
     sizePanel=null;
-    head.setVisibility(View.VISIBLE);
+    head.setVisibility(View.VISIBLE);drawBanner();
     searchRow.setVisibility(View.VISIBLE);
     root.requestFocus();
  }
@@ -232,55 +272,235 @@ public class Library extends Activity {
     scrollView.addView(panel);
     parent=new AlertDialog.Builder(this).setTitle("Obaly z TMDB").setView(scrollView)
       .setPositiveButton("Uložit",(d,i)->{
+          if(!unlocked()){lockParent();return;}
           prefs.edit().putBoolean("online",enable.isChecked()).apply();
           refresh();
       }).setNegativeButton("Zrušit",null).show();
+ }
+ LinearLayout banner;
+ TextView bannerTitle,bannerCount;
+ ProgressBar progress;
+ String lastTitle,lastCount;
+ int lastPercent;
+ boolean finished;
+ final Runnable dismissBanner=()->{
+    if(banner!=null)banner.setVisibility(View.GONE);
+    lastTitle=null;
+ };
+ void makeBanner(){
+    banner=line(false);banner.setBackground(bg(CARD,16));
+    banner.setPadding(dp(5),dp(6),dp(8),dp(6));
+    banner.addView(new Night(this,true),dp(54),dp(54));
+    LinearLayout body=line(true);
+    bannerTitle=text("",15,GOLD);bannerCount=text("",13,WHITE);
+    progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+    progress.setMax(100);
+    progress.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));
+    body.addView(bannerTitle,-1,-2);body.addView(progress,-1,dp(10));
+    body.addView(bannerCount,-1,-2);flex(banner,body);
+    banner.setOnClickListener(v->{if(finished)dismissBanner.run();});
+    root.addView(banner,-1,-2);
+    drawBanner();
+    if(finished)root.postDelayed(dismissBanner,12000);
+ }
+ void drawBanner(){
+    if(banner==null)return;
+    banner.setVisibility(lastTitle==null||sizePanel!=null?View.GONE:View.VISIBLE);
+    bannerTitle.setText(lastTitle);bannerCount.setText(lastCount);
+    progress.setProgress(lastPercent);
+    progress.setVisibility(finished?View.GONE:View.VISIBLE);
+ }
+ void reportHunt(int token,Hunt h,boolean end){
+    int percent=h.percent();
+    String title=end?(h.done()<h.total?"Luna hledání přerušila":"Luna dokončila hledání · "+h.done()+" z "+h.total)
+            :"Luna hledá obaly · "+percent+" %";
+    String line=end?h.summary():"Zpracováno "+h.done()+" z "+h.total+" · Nové obaly "+h.found;
+    runOnUiThread(()->{
+        if(token!=generation)return;
+        lastTitle=title;lastCount=line;lastPercent=percent;finished=end;
+        drawBanner();
+        if(end)root.postDelayed(dismissBanner,12000);
+    });
+ }
+ File manualDir(){return new File(getFilesDir(),"selected");}
+ File chosenFile(Movie m)throws Exception{return new File(manualDir(),Online.id(m.key));}
+ String chosenKey(Movie m)throws Exception{return "selected."+Online.id(m.key);}
+ void redraw(Movie m){
+    cache.remove(m.key);
+    if(grid!=null)for(int j=0;j<grid.getChildCount();j++){
+        View v=grid.getChildAt(j);
+        if(v instanceof Tile&&((Tile)v).item==m)((Tile)v).bind(m);
+    }
  }
  void syncCovers(ArrayList<Movie> items,int token){
     boolean enabled=prefs.getBoolean("online",false);
     downloads.execute(()->{
         if(token!=generation)return;
         File dir=covers();dir.mkdirs();Online.clean(dir,!enabled);
-        if(!enabled)return;
-        int errors=0,added=0;
+        synchronized(Online.class){Online.clean(manualDir(),false);}
+        if(!enabled||items.isEmpty())return;
+        Hunt h=new Hunt(items.size());
+        reportHunt(token,h,false);
+        int failures=0;
         for(Movie m:items){
             if(token!=generation||Thread.currentThread().isInterrupted())return;
-            if(m.art!=null||!Titles.lookupAllowed(m.title))continue;
+            boolean requested=false;
             try{
-                File file=new File(dir,Online.id(m.title));
-                if(Online.fresh(file))continue;
-                byte[] data=Online.download(m.title);
-                if(token!=generation)return;
-                Online.save(file,data);errors=0;
-                if(data.length>0){
-                    added++;
-                    runOnUiThread(()->{
-                        if(token!=generation)return;
-                        cache.remove(m.key);
-                        if(grid!=null)for(int j=0;j<grid.getChildCount();j++){
-                            View v=grid.getChildAt(j);
-                            if(v instanceof Tile&&((Tile)v).item==m)((Tile)v).bind(m);
+                String selected=prefs.getString(chosenKey(m),null);
+                File file=selected==null?new File(dir,Online.id(m.title)):chosenFile(m);
+                if(selected==null&&m.art!=null)h.local++;
+                else if(selected==null&&!Titles.lookupAllowed(m.title))h.missing++;
+                else if(Online.fresh(file)){
+                    if(file.length()>0)h.stored++;else h.missing++;
+                }else{
+                    requested=true;
+                    byte[] data=selected==null?Online.download(m.title):Online.picture(selected);
+                    if(token!=generation)return;
+                    synchronized(Online.class){
+                        if(selected==null||selected.equals(prefs.getString(chosenKey(m),null))){
+                            file.getParentFile().mkdirs();
+                            Online.save(file,data);
                         }
-                    });
+                    }
+                    failures=0;
+                    if(data.length>0){
+                        h.found++;
+                        runOnUiThread(()->{if(token==generation)redraw(m);});
+                    }else h.missing++;
                 }
-                Thread.sleep(1000);
-            }catch(InterruptedException e){return;}
-            catch(Online.Busy e){errors=3;break;}
-            catch(Exception e){if(++errors>=3)break;}
+            }catch(Online.Busy e){h.errors++;break;}
+            catch(Exception e){h.errors++;if(++failures>=3)break;}
+            if(requested||h.done()%50==0)reportHunt(token,h,false);
+            if(requested&&h.done()<h.total)try{Thread.sleep(1000);}
+            catch(InterruptedException e){return;}
         }
         Online.clean(dir,false);
-        if(errors>0||added>0){
-            String result=errors>0?"Část obalů se nepodařilo načíst. Zkus později ↻.":"Nové obaly: "+added;
-            runOnUiThread(()->{if(token==generation&&video==null)toast(result);});
-        }
+        reportHunt(token,h,true);
     });
  }
-
+ final ExecutorService manual=Executors.newSingleThreadExecutor();
+ volatile int selectionId;
+ void pickMovie(){
+    if(loading||all.isEmpty()){toast(loading?"Počkej na načtení knihovny.":"Ve složce nejsou videa.");return;}
+    LinearLayout panel=line(true);
+    EditText q=new EditText(this);q.setHint("Hledat v knihovně");q.setSingleLine(true);
+    panel.addView(q,-1,-2);
+    ListView list=new ListView(this);panel.addView(list,-1,dp(280));
+    ArrayList<Movie> matches=new ArrayList<>();
+    ArrayAdapter<String> rows=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1);
+    list.setAdapter(rows);
+    Runnable update=()->{
+        String term=Titles.fold(q.getText().toString().trim());
+        matches.clear();rows.setNotifyOnChange(false);rows.clear();
+        for(Movie m:all)if(m.match.contains(term)){
+            matches.add(m);rows.add(m.filename+(m.folder.isEmpty()?"":" · "+m.folder));
+        }
+        rows.notifyDataSetChanged();
+    };
+    q.addTextChangedListener(new android.text.TextWatcher(){
+        public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+        public void onTextChanged(CharSequence s,int a,int b,int c){update.run();}
+        public void afterTextChanged(android.text.Editable e){}
+    });
+    update.run();
+    parent=new AlertDialog.Builder(this).setTitle("Vyber pohádku").setView(panel)
+        .setNegativeButton("Zavřít",null).show();
+    list.setOnItemClickListener((v,row,i,id)->{
+        if(!unlocked()){lockParent();return;}
+        parent.dismiss();findPicture(matches.get(i));
+    });
+ }
+ void findPicture(Movie m){
+    LinearLayout panel=line(true);panel.setPadding(dp(12),0,dp(12),0);
+    EditText title=new EditText(this);title.setSingleLine(true);title.setText(m.title);
+    title.setHint("Název a případně rok");title.setSelectAllOnFocus(true);
+    title.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(150)});
+    panel.addView(title,-1,-2);
+    TextView note=text("Hledat odešle zadaný název přes KlikTel do TMDB. Kliknutím na obrázek ho uložíš jen pro toto video.",14,WHITE);
+    panel.addView(note,-1,-2);
+    LinearLayout rows=line(true);ScrollView sc=new ScrollView(this);sc.addView(rows);
+    panel.addView(sc,-1,dp(260));
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle(m.filename).setView(panel)
+        .setPositiveButton("Hledat",null).setNeutralButton("Původní",null)
+        .setNegativeButton("Zpět",(d,i)->pickMovie()).create();
+    parent=dialog;dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);dialog.setOnDismissListener(d->selectionId++);dialog.show();
+    dialog.getButton(-3).setOnClickListener(v->saveSelection(m,null,null,dialog));
+    Runnable searchNow=()->{
+        if(!unlocked()){lockParent();return;}
+        String term=title.getText().toString().trim();
+        if(term.isEmpty()){title.setError("Zadej název");return;}
+        int seq=++selectionId;sc.scrollTo(0,0);rows.removeAllViews();note.setText("Luna hledá obrázky…");
+        ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(title.getWindowToken(),0);
+        manual.execute(()->{
+            if(seq!=selectionId)return;
+            int shownCount=0;
+            try{
+                byte[] raw=Online.read("https://kliktel.cz/pohadky/choices",term.getBytes("UTF-8"),24000);
+                org.json.JSONArray hits=new org.json.JSONArray(new String(raw,"UTF-8"));
+                for(int i=0;i<Math.min(13,hits.length());i++){
+                    if(seq!=selectionId)return;
+                    org.json.JSONObject row=hits.getJSONObject(i);
+                    String label=row.getString("label"),path=row.getString("path");
+                    byte[] data;
+                    try{data=Online.picture(path);}catch(java.io.IOException e){continue;}
+                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=2;
+                    Bitmap bitmap=BitmapFactory.decodeByteArray(data,0,data.length,opts);
+                    if(bitmap==null)continue;
+                    shownCount++;
+                    runOnUiThread(()->{
+                        if(seq!=selectionId||!dialog.isShowing())return;
+                        note.setText("Klikni na obrázek pro uložení.");
+                        LinearLayout card=line(false);card.setBackground(bg(CARD,14));
+                        ImageView pic=new ImageView(this);pic.setImageBitmap(bitmap);
+                        card.addView(pic,dp(132),dp(112));flex(card,text(label,14,WHITE));
+                        card.setOnClickListener(v->saveSelection(m,path,data,dialog));
+                        rows.addView(card,-1,-2);gap(rows,6);
+                    });
+                }
+                if(shownCount==0){
+                    String reason=hits.length()==0?"Nic jsem nenašla. Zkus jiný název nebo rok.":"Obrázky se nepodařilo načíst.";
+                    runOnUiThread(()->{if(seq==selectionId)note.setText(reason);});
+                }
+            }catch(Exception e){
+                runOnUiThread(()->{if(seq==selectionId)note.setText("Hledání se nezdařilo. Zkus to později.");});
+            }
+        });
+    };
+    dialog.getButton(-1).setOnClickListener(v->searchNow.run());
+    title.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+    title.setOnEditorActionListener((v,id,event)->{searchNow.run();return true;});
+ }
+ void saveSelection(Movie m,String path,byte[] data,AlertDialog dialog){
+    if(!unlocked()){lockParent();return;}
+    dialog.dismiss();selectionId++;
+    manual.execute(()->{
+        try{
+            synchronized(Online.class){
+                manualDir().mkdirs();
+                File target=chosenFile(m);
+                if(path==null){
+                    if(target.exists()&&!target.delete())throw new java.io.IOException();
+                    prefs.edit().remove(chosenKey(m)).apply();
+                }else{
+                    Online.save(target,data);
+                    prefs.edit().putString(chosenKey(m),path).apply();
+                }
+            }
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                redraw(m);toast(path==null?"Obnoven původní náhled.":"Obal uložen.");
+            });
+        }catch(Exception e){runOnUiThread(()->toast("Obal se nepodařilo změnit."));}
+    });
+ }
  EditText digits(String hint){
     EditText e=new EditText(this);e.setHint(hint);e.setInputType(18);e.setSaveEnabled(false);
     e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});return e;
  }
+ long pickerUntil;
  void pick(){
+    pickerUntil=SystemClock.elapsedRealtime()+ParentTimer.DURATION;
     authorized=true;
     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION),42);}
@@ -290,6 +510,7 @@ public class Library extends Activity {
     super.onActivityResult(request,result,data);
     if(request!=42||!authorized)return;
     authorized=false;
+    if(SystemClock.elapsedRealtime()>=pickerUntil){toast("Výběr vypršel. Zadej PIN znovu.");return;}
     if(result!=RESULT_OK||data==null||data.getData()==null)return;
     Uri tree=data.getData();String old=prefs.getString("tree","");
     try{getContentResolver().takePersistableUriPermission(tree,1);}
@@ -302,6 +523,7 @@ public class Library extends Activity {
  void refresh(){
     if(!prefs.contains("tree"))return;
     Uri tree=Uri.parse(prefs.getString("tree",""));
+    root.removeCallbacks(dismissBanner);dismissBanner.run();
     int token=++generation;loading=true;failed=false;cache.evictAll();filter();
     scan.execute(()->{
         ArrayList<Movie> items=new ArrayList<>();
@@ -383,7 +605,13 @@ public class Library extends Activity {
         int token=generation;
         images.execute(()->{
             if(item!=m||token!=generation)return;
-            Bitmap result=readCover(m.art);
+            Bitmap result=null;
+            try{
+                File chosen=chosenFile(m);
+                if(prefs.contains(chosenKey(m))&&Online.fresh(chosen))
+                    result=readCover(Uri.fromFile(chosen).toString());
+            }catch(Exception ignored){}
+            if(result==null)result=readCover(m.art);
             if(result==null&&prefs.getBoolean("online",false))try{
                 File file=new File(covers(),Online.id(m.title));
                 if(Online.fresh(file)&&file.length()>0)result=readCover(Uri.fromFile(file).toString());
@@ -482,6 +710,7 @@ public class Library extends Activity {
     if(ms<=0)saved=0;video.seekTo(Math.max(0,Math.min(video.getDuration()-1,ms)));reveal();
  }
  void play(Movie m){
+    lockParent();
     scroll=grid.getFirstVisiblePosition();current=m;saved=prefs.getInt("pos"+m.key,0);drag=false;
     FrameLayout screen=new FrameLayout(this);screen.setBackgroundColor(Color.BLACK);
     VideoView v=video=new VideoView(this);screen.addView(v,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
@@ -532,14 +761,14 @@ public class Library extends Activity {
     else finish();
  }
  protected void onPause(){
-    endPreview(false);
+    lockParent();
     if(video!=null){save();video.pause();reveal();}
     super.onPause();
  }
  protected void onStop(){
-    if(parent!=null)parent.dismiss();
+    lockParent();
     if(video!=null)finishMovie(false);
     super.onStop();
  }
- protected void onDestroy(){generation++;release();scan.shutdownNow();images.shutdownNow();downloads.shutdownNow();super.onDestroy();}
+ protected void onDestroy(){timer.removeCallbacks(tick);generation++;release();scan.shutdownNow();images.shutdownNow();downloads.shutdownNow();selectionId++;manual.shutdownNow();super.onDestroy();}
 }

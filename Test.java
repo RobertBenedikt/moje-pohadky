@@ -30,6 +30,17 @@ class Test {
     assert !Titles.video("foto.jpg","image/jpeg");
     assert !Titles.lookupAllowed("VID 001")&&!Titles.lookupAllowed("IMG 20251212 151020");
     assert Titles.lookupAllowed("101 dalmatinů")&&Titles.lookupAllowed("Krtek S01E03");
+    ParentTimer timer=new ParentTimer();
+    assert timer.seconds(123)==0;
+    timer.unlock(123);
+    assert timer.seconds(123)==300 && timer.seconds(300122)==1 && timer.seconds(300123)==0;
+    timer.unlock(400000);timer.lock();assert timer.seconds(400001)==0;
+    Hunt hunt=new Hunt(10);
+    hunt.found=2;hunt.local=1;hunt.stored=1;hunt.errors=1;
+    assert hunt.percent()==50 && hunt.summary().contains("Zbývá 5");
+    hunt.missing=5;
+    assert hunt.done()==10 && hunt.percent()==100 && !hunt.summary().contains("Zbývá");
+    assert new Hunt(0).percent()==100;
     assert Titles.pin("0123")&&!Titles.pin("123")&&!Titles.pin("12345")&&!Titles.pin("a123");
  }
 }
