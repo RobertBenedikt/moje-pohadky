@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cz.pohadky.mujkoutek" android:versionCode="3" android:versionName="1.2">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cz.pohadky.mujkoutek" android:versionCode="4" android:versionName="1.3">
+<uses-permission android:name="android.permission.INTERNET"/>
 <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
 <application android:allowBackup="false" android:label="Moje pohádky" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
 <activity android:name=".Library" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout" android:windowSoftInputMode="adjustResize">

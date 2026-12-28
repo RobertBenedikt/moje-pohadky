@@ -28,6 +28,8 @@ class Test {
     assert Titles.video("abc.MKV",null);
     assert Titles.video("abc","video/mp4");
     assert !Titles.video("foto.jpg","image/jpeg");
+    assert !Titles.lookupAllowed("VID 001")&&!Titles.lookupAllowed("IMG 20251212 151020");
+    assert Titles.lookupAllowed("101 dalmatinů")&&Titles.lookupAllowed("Krtek S01E03");
     assert Titles.pin("0123")&&!Titles.pin("123")&&!Titles.pin("12345")&&!Titles.pin("a123");
  }
 }

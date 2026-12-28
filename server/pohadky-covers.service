@@ -1,0 +1,18 @@
+[Unit]
+Description=Moje pohadky TMDB cover matching
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -IB /opt/pohadky-covers/covers.py
+LoadCredential=tmdb:/etc/pohadky-covers/tmdb
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=128M
+TasksMax=32
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

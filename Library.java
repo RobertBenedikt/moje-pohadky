@@ -1,5 +1,6 @@
 package cz.pohadky.mujkoutek;
 import android.app.*;
+import java.io.File;
 import android.content.*;
 import android.database.Cursor;
 import android.graphics.*;
@@ -138,10 +139,11 @@ public class Library extends Activity {
         if(change){toast("PIN je změněný.");return;}
         if(!prefs.contains("tree")){pick();return;}
         parent=new AlertDialog.Builder(this).setTitle("Pro rodiče")
-          .setItems(new String[]{"Velikost náhledů · "+sizes[sizeIndex()],"Vybrat složku · "+DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("tree",""))),"Změnit PIN"},(x,i)->{
+          .setItems(new String[]{"Velikost náhledů · "+sizes[sizeIndex()],"Vybrat složku · "+DocumentsContract.getTreeDocumentId(Uri.parse(prefs.getString("tree",""))),"Změnit PIN","Obaly a informace o TMDB"},(x,i)->{
               if(i==0) chooseSize();
               else if(i==1) pick();
-              else ask(true);
+              else if(i==2) ask(true);
+              else onlineSettings();
           }).setNegativeButton("Zavřít",null).show();
     });
     parent=d;
@@ -211,6 +213,69 @@ public class Library extends Activity {
     root.requestFocus();
  }
  AlertDialog parent;
+ final ExecutorService downloads=Executors.newSingleThreadExecutor();
+ File covers(){return new File(getFilesDir(),"tmdb");}
+ void onlineSettings(){
+    ScrollView scrollView=new ScrollView(this);
+    LinearLayout panel=line(true);panel.setPadding(dp(18),dp(10),dp(18),dp(8));
+    CheckBox enable=new CheckBox(this);
+    enable.setText("Automaticky doplňovat obaly");
+    enable.setChecked(prefs.getBoolean("online",false));
+    panel.addView(enable);
+    panel.addView(text("Při načtení knihovny pošleme názvy videí bez vlastního obalu přes KlikTel do TMDB. Videa ani cesty ke složkám neodesíláme. Obrázky nejsou věkově ověřené. Stáhnou se z TMDB a zůstanou v zařízení až 120 dní. Mohou se využít mobilní data. Shody nemusí být přesné.",15,WHITE));
+    gap(panel,16);
+    ImageView logo=new ImageView(this);
+    logo.setImageResource(getResources().getIdentifier("tmdb","drawable",getPackageName()));
+    logo.setContentDescription("TMDB");
+    panel.addView(logo,dp(120),dp(20));
+    panel.addView(text("This product uses the TMDB API but is not endorsed or certified by TMDB.",14,WHITE));
+    scrollView.addView(panel);
+    parent=new AlertDialog.Builder(this).setTitle("Obaly z TMDB").setView(scrollView)
+      .setPositiveButton("Uložit",(d,i)->{
+          prefs.edit().putBoolean("online",enable.isChecked()).apply();
+          refresh();
+      }).setNegativeButton("Zrušit",null).show();
+ }
+ void syncCovers(ArrayList<Movie> items,int token){
+    boolean enabled=prefs.getBoolean("online",false);
+    downloads.execute(()->{
+        if(token!=generation)return;
+        File dir=covers();dir.mkdirs();Online.clean(dir,!enabled);
+        if(!enabled)return;
+        int errors=0,added=0;
+        for(Movie m:items){
+            if(token!=generation||Thread.currentThread().isInterrupted())return;
+            if(m.art!=null||!Titles.lookupAllowed(m.title))continue;
+            try{
+                File file=new File(dir,Online.id(m.title));
+                if(Online.fresh(file))continue;
+                byte[] data=Online.download(m.title);
+                if(token!=generation)return;
+                Online.save(file,data);errors=0;
+                if(data.length>0){
+                    added++;
+                    runOnUiThread(()->{
+                        if(token!=generation)return;
+                        cache.remove(m.key);
+                        if(grid!=null)for(int j=0;j<grid.getChildCount();j++){
+                            View v=grid.getChildAt(j);
+                            if(v instanceof Tile&&((Tile)v).item==m)((Tile)v).bind(m);
+                        }
+                    });
+                }
+                Thread.sleep(1000);
+            }catch(InterruptedException e){return;}
+            catch(Online.Busy e){errors=3;break;}
+            catch(Exception e){if(++errors>=3)break;}
+        }
+        Online.clean(dir,false);
+        if(errors>0||added>0){
+            String result=errors>0?"Část obalů se nepodařilo načíst. Zkus později ↻.":"Nové obaly: "+added;
+            runOnUiThread(()->{if(token==generation&&video==null)toast(result);});
+        }
+    });
+ }
+
  EditText digits(String hint){
     EditText e=new EditText(this);e.setHint(hint);e.setInputType(18);e.setSaveEnabled(false);
     e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(4)});return e;
@@ -229,6 +294,7 @@ public class Library extends Activity {
     Uri tree=data.getData();String old=prefs.getString("tree","");
     try{getContentResolver().takePersistableUriPermission(tree,1);}
     catch(Exception e){toast("Složku nelze uložit. Zkus jinou.");return;}
+    if(!old.equals(tree.toString()))prefs.edit().putBoolean("online",false).apply();
     prefs.edit().putString("tree",tree.toString()).apply();
     if(!old.isEmpty()&&!old.equals(tree.toString()))try{getContentResolver().releasePersistableUriPermission(Uri.parse(old),1);}catch(Exception ignored){}
     all.clear();shown.clear();favorites=false;query="";scroll=0;home();refresh();
@@ -269,7 +335,7 @@ public class Library extends Activity {
         final boolean warning=error;
         runOnUiThread(()->{
             if(token!=generation||isDestroyed())return;
-            all.clear();all.addAll(items);loading=false;failed=warning;filter();
+            all.clear();all.addAll(items);loading=false;failed=warning;filter();syncCovers(items,token);
         });
     });
  }
@@ -305,7 +371,9 @@ public class Library extends Activity {
             prefs.edit().putBoolean("star"+item.key,!fav(item)).apply();filter();
         });
     }
+    volatile int binding;
     void bind(Movie m){
+        int currentBind=++binding;
         item=m;title.setText(m.title);star.setText(fav(m)?"★":"☆");star.setTextColor(GOLD);
         star.setContentDescription((fav(m)?"Odebrat z oblíbených ":"Přidat do oblíbených ")+m.title);
         resume.setText(prefs.getInt("pos"+m.key,0)>0?"▶  Pokračovat":"▶  Pustit");
@@ -316,10 +384,15 @@ public class Library extends Activity {
         images.execute(()->{
             if(item!=m||token!=generation)return;
             Bitmap result=readCover(m.art);
+            if(result==null&&prefs.getBoolean("online",false))try{
+                File file=new File(covers(),Online.id(m.title));
+                if(Online.fresh(file)&&file.length()>0)result=readCover(Uri.fromFile(file).toString());
+            }catch(Exception ignored){}
             if(result==null)result=sample(m,token);
             final Bitmap chosen=result;
             if(chosen!=null)runOnUiThread(()->{
                 if(token!=generation)return;
+                if(binding!=currentBind||item!=m)return;
                 cache.put(m.key,chosen);
                 if(item==m)show(chosen);
             });
@@ -468,5 +541,5 @@ public class Library extends Activity {
     if(video!=null)finishMovie(false);
     super.onStop();
  }
- protected void onDestroy(){generation++;release();scan.shutdownNow();images.shutdownNow();super.onDestroy();}
+ protected void onDestroy(){generation++;release();scan.shutdownNow();images.shutdownNow();downloads.shutdownNow();super.onDestroy();}
 }

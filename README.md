@@ -1,6 +1,6 @@
-# Moje pohádky 1.2
+# Moje pohádky 1.3
 
-[Stáhnout Moje pohádky 1.2 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
+[Stáhnout Moje pohádky 1.3 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
 
 Android 6 a novější. Otevři Nastavit knihovnu, nastav čtyřmístný PIN a potvrď ho. Vyber konkrétní složku s pohádkami na SD kartě a potvrď Použít tuto složku. Na nových verzích Androidu nelze vybrat kořen karty.
 
@@ -9,6 +9,21 @@ Klepnutím na obrázek spustíš video. Hvězdička na obrázku ukládá oblíbe
 Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrání nastavení uvnitř aplikace. Při zapomenutí PINu vymazání dat aplikace obnoví úvodní nastavení a smaže oblíbené a pozice. Videa na kartě zůstanou.
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
+
+## Verze 1.3 – automatické obaly
+
+Podržte název **Moje pohádky**, zadejte rodičovský PIN a otevřete **Obaly a informace o TMDB**. Zaškrtněte **Automaticky doplňovat obaly** a klikněte na **Uložit**. Vlastní účet ani klíč nepotřebujete. První načtení může chvíli trvat. Další hledání proběhne při otevření aplikace nebo po kliknutí na ↻.
+
+- Film pojmenujte například `Ledové království (2013).mp4`. Rok pomáhá rozlišit stejnojmenné filmy.
+- Pro seriál použijte `Prasátko Peppa S01E01.mp4`. Aplikace vyžaduje obrázek dané epizody.
+- Vlastní obal ve složce má přednost. Pokud název nemá jednoznačnou shodu, zůstane snímek z videa. Přesná shoda názvu nezaručuje vhodnost obrázku pro děti. První načtení doporučujeme rodičům zkontrolovat.
+- Pro odebrání stažených obrázků vypněte volbu a uložte. Po změně složky se souhlas vyžádá znovu.
+
+### Soukromí a zdroj dat
+
+Funkce je výchozím nastavením vypnutá. Po zapnutí posílá aplikace názvy souborů bez přípony pro videa bez vlastního obrázku na kliktel.cz. Služba předá hledaný název TMDB. Vyhněte se zapnutí pro složky se soukromými záznamy. Videa, jejich obsah, celé cesty, PIN ani oblíbené položky aplikace neodesílá. Vlastní obrázky se neodesílají. K přímému stažení obrázku použije zařízení image.tmdb.org. Provozovatelé při připojení vidí IP adresu. Mohou se čerpat mobilní data. Uložené obrázky fungují offline a obnovují se po 120 dnech. Neúspěšná shoda se zkontroluje znovu po 7 dnech. Čištění místního úložiště probíhá při načtení a po dokončení dávky, s limitem 100 MiB.
+
+[TMDB](https://www.themoviedb.org/) poskytuje obrázky a informace. This product uses the TMDB API but is not endorsed or certified by TMDB. [Logo a pravidla použití](https://www.themoviedb.org/about/logos-attribution) · [Ochrana osobních údajů TMDB](https://www.themoviedb.org/privacy-policy) · [Provoz služby](server/README.md)
 
 ## Sovička Luna a velikost náhledů
 
@@ -26,4 +41,4 @@ Při testu aktualizace na tabletu ověřte zachování vybrané složky, oblíbe
 
 ## Verze 1.2 – místní obaly
 
-K souboru Krtek.01.mp4 lze do stejné složky uložit Krtek.01.jpg, Krtek.01-fanart.jpg nebo Krtek.01-poster.jpg (v tomto pořadí). Podporovány jsou JPG, JPEG, PNG a WebP. Po přidání obnovte knihovnu šipkou ↻. Když obal chybí nebo nejde dekódovat, aplikace porovná až pět snímků podle jasu, kontrastu a barevnosti. Pokud nevyhoví žádný, zůstane ikona. Nic se neodesílá na internet.
+K souboru Krtek.01.mp4 lze do stejné složky uložit Krtek.01.jpg, Krtek.01-fanart.jpg nebo Krtek.01-poster.jpg (v tomto pořadí). Podporovány jsou JPG, JPEG, PNG a WebP. Po přidání obnovte knihovnu šipkou ↻. Když obal chybí nebo nejde dekódovat, aplikace porovná až pět snímků podle jasu, kontrastu a barevnosti. Pokud nevyhoví žádný, zůstane ikona. Při vypnutém TMDB aplikace žádné názvy neodesílá.

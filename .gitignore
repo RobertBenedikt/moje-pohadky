@@ -3,3 +3,7 @@ out/
 *.jks
 *.keystore
 *.idsig
+
+__pycache__/
+*.pyc
+tmdb.txt
