@@ -1,5 +1,7 @@
 # Moje pohádky 1.0
 
+[Stáhnout Moje pohádky 1.0 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
+
 Android 6 a novější. Otevři Nastavit knihovnu, nastav čtyřmístný PIN a potvrď ho. Vyber konkrétní složku s pohádkami na SD kartě a potvrď Použít tuto složku. Na nových verzích Androidu nelze vybrat kořen karty.
 
 Klepnutím na obrázek spustíš video. Hvězdička na obrázku ukládá oblíbené, horní hvězdička je filtruje. × vrátí všechny tituly. ↻ znovu načte obsah karty. Při přehrávání klepni na obraz pro ovládání. Domeček se vrátí do knihovny, ↺ vrátí video na začátek.
