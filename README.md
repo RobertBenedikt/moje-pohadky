@@ -1,6 +1,6 @@
-# Moje pohádky 1.6
+# Moje pohádky 1.7
 
-[Stáhnout Moje pohádky 1.6 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
+[Stáhnout Moje pohádky 1.7 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
 
 Android 6 a novější. Otevři Nastavit knihovnu, nastav čtyřmístný PIN a potvrď ho. Vyber konkrétní složku s pohádkami na SD kartě a potvrď Použít tuto složku. Na nových verzích Androidu nelze vybrat kořen karty.
 
@@ -10,7 +10,7 @@ Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrán
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
 
-## Výběr scény z videa (připravovaná aktualizace po 1.6)
+## Verze 1.7 – výběr scény z videa
 
 Po odemčení rodičovského nastavení zavřete nabídku, podržte obrázek pohádky a klikněte na **Z videa**. Luna postupně nabídne až šest snímků z různých částí videa. Kliknutím na jeden obrázek ho nastavíte jako náhled. Zavřením bez výběru se nic nezmění.
 
