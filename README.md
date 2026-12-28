@@ -10,6 +10,16 @@ Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrán
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
 
+## Výběr scény z videa (připravovaná aktualizace po 1.6)
+
+Po odemčení rodičovského nastavení zavřete nabídku, podržte obrázek pohádky a klikněte na **Z videa**. Luna postupně nabídne až šest snímků z různých částí videa. Kliknutím na jeden obrázek ho nastavíte jako náhled. Zavřením bez výběru se nic nezmění.
+
+- **Vybere Luna** ponechá výběr snímku z videa na aplikaci.
+- **Automaticky** znovu povolí místní obal i případné automatické hledání přes TMDB.
+- Snímky vznikají přímo v zařízení. Vybraný JPEG se ukládá do soukromých souborů aplikace mimo mezipaměť. Změnou volby se nahradí nebo odstraní.
+
+Výběr zkouší až 12 pozic, přeskakuje tmavé a nevýrazné snímky a porovnává otisky zmenšených obrázků. Při testu na tabletu ověřte konkrétní scénu po restartu a vyčištění mezipaměti, změnu scény, zavření bez výběru i vypršení rodičovského odemčení.
+
 ## Verze 1.6 – náhled přímo z videa
 
 Odemkněte rodičovské nastavení PINem, zavřete nabídku a podržte obrázek pohádky. Klikněte na **Z videa**. U této pohádky se zruší ruční obal a aplikace bude používat snímek z videa i po restartu. Automatické hledání ji přeskočí. Ostatní díly se stejným názvem si ponechají své obaly. Sdílený obrázek TMDB se proto z mezipaměti nemaže.

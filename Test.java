@@ -1,6 +1,13 @@
 package cz.pohadky.mujkoutek;
 class Test {
  public static void main(String[] args){
+    java.util.Set<Long> positions=new java.util.HashSet<>();
+    for(int i=0;i<12;i++){
+        long at=Preview.position(60000,i);
+        assert at>0 && at<60000000L && positions.add(at);
+        assert Preview.position(0,i)>0;
+    }
+    assert Preview.position(60000,0)==5400000L;
     String frame=Preview.stamp("krtek",100,123);
     assert frame.equals(Preview.stamp("krtek",100,123));
     assert !frame.equals(Preview.stamp("krtek",100,124));

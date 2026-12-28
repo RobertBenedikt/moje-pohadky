@@ -477,7 +477,7 @@ public class Library extends Activity {
     LinearLayout rows=line(true);ScrollView sc=new ScrollView(this);sc.addView(rows);
     panel.addView(sc,-1,Math.min(dp(280),getResources().getDisplayMetrics().heightPixels/3));
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(m.filename).setView(panel)
-        .setPositiveButton("Hledat",null).setNeutralButton(fromVideo(m)?"Automaticky":"Z videa",null)
+        .setPositiveButton("Hledat",null).setNeutralButton("Z videa",null)
         .setNegativeButton(direct?"Zavřít":"Zpět",(d,i)->{if(!direct&&unlocked())pickMovie();}).create();
     parent=dialog;dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);dialog.setOnDismissListener(d->selectionId++);dialog.show();
     title.addTextChangedListener(new android.text.TextWatcher(){
@@ -488,7 +488,13 @@ public class Library extends Activity {
         }
         public void afterTextChanged(android.text.Editable e){}
     });
-    dialog.getButton(-3).setOnClickListener(v->saveSelection(m,null,null,dialog,!fromVideo(m)));
+    dialog.getButton(-3).setOnClickListener(v->{
+        if(!unlocked()){lockParent();return;}
+        ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+            .hideSoftInputFromWindow(title.getWindowToken(),0);
+        sc.scrollTo(0,0);
+        chooseFrame(m,dialog,rows,note);
+    });
     Runnable searchNow=()->{
         if(!unlocked()){lockParent();return;}
         String term=title.getText().toString().trim();
@@ -535,22 +541,108 @@ public class Library extends Activity {
     title.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
     title.setOnEditorActionListener((v,id,event)->{searchNow.run();return true;});
  }
+ File pinned(Movie m)throws Exception{return new File(getFilesDir(),"scene-"+Online.id(m.key)+".jpg");}
+ Bitmap frameAt(MediaMetadataRetriever r,long at,int mode){
+    Bitmap raw=Build.VERSION.SDK_INT>=27?r.getScaledFrameAtTime(at,mode,480,270):r.getFrameAtTime(at,mode);
+    if(raw==null)return null;
+    float ratio=Math.min(1f,480f/Math.max(raw.getWidth(),raw.getHeight()));
+    Bitmap small=Bitmap.createScaledBitmap(raw,Math.max(1,(int)(raw.getWidth()*ratio)),Math.max(1,(int)(raw.getHeight()*ratio)),true);
+    if(raw!=small)raw.recycle();
+    return small;
+ }
+ int[] signature(Bitmap small){
+    Bitmap probe=Bitmap.createScaledBitmap(small,32,18,true);
+    int[] pixels=new int[32*18];
+    probe.getPixels(pixels,0,32,0,0,32,18);
+    if(probe!=small)probe.recycle();
+    return pixels;
+ }
+
+ void chooseFrame(Movie m,AlertDialog dialog,LinearLayout rows,TextView note){
+    int seq=++selectionId;
+    rows.removeAllViews();
+    note.setText("Luna vybírá scény… Kliknutím uložíš obrázek.");
+    LinearLayout options=line(false);
+    flex(options,button("Vybere Luna",CARD,()->saveSelection(m,null,null,dialog,true)));
+    gap(options,6);
+    flex(options,button("Automaticky",CARD,()->saveSelection(m,null,null,dialog,false)));
+    rows.addView(options,-1,-2);
+    LinearLayout[] pairs=new LinearLayout[3];
+    for(int i=0;i<pairs.length;i++){
+        pairs[i]=line(false);
+        rows.addView(pairs[i],-1,-2);
+    }
+    rows.addView(text("Vybere Luna použije snímek z videa. Automaticky opět povolí i obaly.",14,WHITE),-1,-2);
+    sampling.execute(()->{
+        if(seq!=selectionId)return;
+        MediaMetadataRetriever r=new MediaMetadataRetriever();
+        Set<Integer> seen=new HashSet<>();
+        try{
+            r.setDataSource(Library.this,m.uri);
+            long ms=0;
+            try{ms=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));}
+            catch(NumberFormatException ignored){}
+            for(int i=0;i<12&&seen.size()<6;i++){
+                if(seq!=selectionId)return;
+                try{
+                    long at=Preview.position(ms,i);
+                    Bitmap image=frameAt(r,at,MediaMetadataRetriever.OPTION_CLOSEST);
+                    if(image==null)continue;
+                    int[] pixels=signature(image);
+                    if(Covers.score(pixels)<0||!seen.add(Arrays.hashCode(pixels))){
+                        image.recycle();continue;
+                    }
+                    int index=seen.size()-1;
+                    runOnUiThread(()->{
+                        if(seq!=selectionId||!dialog.isShowing()||!unlocked())return;
+                        LinearLayout row=pairs[index/2];
+                        ImageView pic=new ImageView(this);
+                        pic.setPadding(dp(3),dp(4),dp(3),dp(4));
+                        pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                        pic.setImageBitmap(image);
+                        pic.setContentDescription("Vybrat snímek "+(index+1));
+                        pic.setOnClickListener(v->{
+                            if(seq==selectionId)saveSelection(m,null,null,dialog,true,image);
+                        });
+                        row.addView(pic,new LinearLayout.LayoutParams(0,dp(110),1));
+                    });
+                }catch(RuntimeException ignored){}
+            }
+        }catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}
+        boolean empty=seen.isEmpty();
+        runOnUiThread(()->{
+            if(seq==selectionId&&dialog.isShowing())note.setText(empty?
+                "Snímky se nepodařilo získat. Původní obrázek zůstává.":
+                "Klikni na obrázek, který se má zobrazit v knihovně.");
+        });
+    });
+ }
  void saveSelection(Movie m,String path,byte[] data,AlertDialog dialog,boolean frame){
+    saveSelection(m,path,data,dialog,frame,null);
+ }
+ void saveSelection(Movie m,String path,byte[] data,AlertDialog dialog,boolean frame,Bitmap image){
     if(!unlocked()){lockParent();return;}
     dialog.dismiss();selectionId++;
     manual.execute(()->{
         try{
+            File scene=pinned(m);
+            if(image!=null){
+                java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+                if(!image.compress(Bitmap.CompressFormat.JPEG,93,bytes))throw new java.io.IOException();
+                Online.save(scene,bytes.toByteArray());
+            }
             synchronized(Online.class){
                 manualDir().mkdirs();
                 File target=chosenFile(m);
                 if(path==null){
-                    if(target.exists()&&!target.delete())throw new java.io.IOException();
-                    prefs.edit().remove(chosenKey(m)).putBoolean("frame:"+m.key,frame).apply();
+                    target.delete();
+                    prefs.edit().remove(chosenKey(m)).putBoolean("frame:"+m.key,frame).putBoolean("scene:"+m.key,image!=null).apply();
                 }else{
                     Online.save(target,data);
-                    prefs.edit().putString(chosenKey(m),path).remove("frame:"+m.key).apply();
+                    prefs.edit().putString(chosenKey(m),path).remove("frame:"+m.key).remove("scene:"+m.key).apply();
                 }
             }
+            if(image==null)scene.delete();
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 redraw(m);toast(frame?"Náhled z videa.":path==null?"Automatický výběr obnoven.":"Obal uložen.");
@@ -681,7 +773,11 @@ public class Library extends Activity {
         images.execute(()->{
             if(stale(currentBind,token,epoch))return;
             Bitmap result=null;
-            if(!fromVideo(m)){
+            if(fromVideo(m)){
+                if(prefs.getBoolean("scene:"+m.key,false))try{
+                    result=BitmapFactory.decodeFile(pinned(m).getPath());
+                }catch(Exception ignored){}
+            }else{
                 try{
                     if(prefs.contains(chosenKey(m))){
                         File chosen=chosenFile(m);
@@ -746,16 +842,9 @@ public class Library extends Activity {
                 if(stale(id,token,epoch))break;
                 long at=ms>0?ms*10L*percent:percent*500000L;
                 try{
-                    Bitmap raw=Build.VERSION.SDK_INT>=27?r.getScaledFrameAtTime(at,2,480,270):r.getFrameAtTime(at,2);
-                    if(raw==null)continue;
-                    float ratio=Math.min(1f,480f/Math.max(raw.getWidth(),raw.getHeight()));
-                    Bitmap small=Bitmap.createScaledBitmap(raw,Math.max(1,(int)(raw.getWidth()*ratio)),Math.max(1,(int)(raw.getHeight()*ratio)),true);
-                    if(raw!=small)raw.recycle();
-                    Bitmap probe=Bitmap.createScaledBitmap(small,32,18,true);
-                    int[] pixels=new int[32*18];
-                    probe.getPixels(pixels,0,32,0,0,32,18);
-                    if(probe!=small)probe.recycle();
-                    double score=Covers.score(pixels);
+                    Bitmap small=frameAt(r,at,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    if(small==null)continue;
+                    double score=Covers.score(signature(small));
                     if(score>high){
                         if(best!=null)best.recycle();
                         best=small;high=score;

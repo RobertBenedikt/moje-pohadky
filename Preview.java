@@ -1,6 +1,10 @@
 package cz.pohadky.mujkoutek;
 
 final class Preview {
+    private static final int[] POINTS={9,25,40,56,71,87,16,33,48,64,78,92};
+    static long position(long ms,int index){
+        return ms>0 ? ms*10L*POINTS[index] : (index+1)*5000000L;
+    }
     static String stamp(String key,long size,long modified) {
         return modified<=0 ? null : key+"|"+size+"|"+modified;
     }
