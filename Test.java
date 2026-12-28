@@ -1,6 +1,15 @@
 package cz.pohadky.mujkoutek;
 class Test {
  public static void main(String[] args){
+    java.util.Map<String,String> art=new java.util.HashMap<>();
+    art.put("krtek.01-fanart.jpg","art");
+    assert Covers.find(art,"Krtek.01.mkv").equals("art");
+    assert Covers.find(art,"Krtek.02.mp4")==null;
+    art.put("krtek.01.png","local");
+    assert Covers.find(art,"Krtek.01.mp4").equals("local");
+    assert Covers.score(new int[576])<0;
+    assert Covers.score(new int[]{0xffffff,0xffffff,0xffffff,0})<0;
+    assert Covers.score(new int[]{0xff3030,0xffee00,0x33cc99,0x222288})>0;
     assert Preview.index(-1)==1 && Preview.index(4)==1;
     assert Preview.width(1)==140;
     for(int available:new int[]{296,576,776,1256}){

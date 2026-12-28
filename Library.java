@@ -31,9 +31,9 @@ public class Library extends Activity {
  final LruCache<String,Bitmap> cache=new LruCache<>(32);
  final ArrayList<Movie> all=new ArrayList<>(),shown=new ArrayList<>();
  static class Movie{
-    String title,key,folder,match;Uri uri;
+    String title,key,folder,match,filename,art;Uri uri;
     Movie(Uri u,String name,String dir){
-        uri=u;key=u.toString();title=Titles.name(name);folder=dir;match=Titles.fold(title+" "+dir);
+        filename=name;uri=u;key=u.toString();title=Titles.name(name);folder=dir;match=Titles.fold(title+" "+dir);
     }
  }
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -62,7 +62,7 @@ public class Library extends Activity {
     if(grid!=null)grid.setAdapter(null);
     root=line(true);root.setPadding(dp(12),dp(8),dp(12),0);
     root.setFocusableInTouchMode(true);
-    LinearLayout head=line(false);
+    head=line(false);
     head.addView(new Night(this,true),dp(60),dp(60));
     TextView title=text("Moje pohádky",23,GOLD);
     title.setContentDescription("Moje pohádky. Podrž pro nastavení rodičů.");
@@ -71,7 +71,7 @@ public class Library extends Activity {
     flex(head,title);
     TextView reload=button("↻",CARD,()->refresh());reload.setTextSize(25);reload.setContentDescription("Načíst znovu");
     head.addView(reload);root.addView(head,-1,-2);
-    LinearLayout row=line(false);
+    LinearLayout row=searchRow=line(false);
     search=new EditText(this);search.setHint("Hledat…");search.setHintTextColor(0xffbebddd);
     search.setSingleLine();search.setTextColor(WHITE);search.setBackground(bg(CARD,18));
     search.setPadding(dp(12),0,dp(8),0);search.setMinHeight(dp(50));search.setText(query);
@@ -150,21 +150,65 @@ public class Library extends Activity {
 
  int sizeIndex(){return Preview.index(prefs.getInt("previewSize",1));}
  int previewWidth(){return Preview.width(sizeIndex());}
+ LinearLayout head,searchRow,sizePanel;
+ int pendingSize;
  void chooseSize(){
-    parent=new AlertDialog.Builder(this).setTitle("Velikost náhledů")
-        .setSingleChoiceItems(sizes,sizeIndex(),null)
-        .setNegativeButton("Zrušit",null)
-        .setPositiveButton("Uložit",(dialog,which)->{
-            int index=((AlertDialog)dialog).getListView().getCheckedItemPosition();
-            if(index<0||index>=sizes.length)return;
-            prefs.edit().putInt("previewSize",index).apply();
-            if(grid!=null){
-                int first=grid.getFirstVisiblePosition();
-                grid.setColumnWidth(dp(previewWidth()));
-                cards.notifyDataSetChanged();
-                grid.setSelection(first);
-            }
-        }).show();
+    if(grid==null||sizePanel!=null)return;
+    root.requestFocus();
+    head.setVisibility(View.GONE);
+    searchRow.setVisibility(View.GONE);
+    sizePanel=line(true);
+    sizePanel.setPadding(0,dp(6),0,dp(6));
+    sizePanel.setBackground(bg(BG,18));
+    LinearLayout choices=line(false);
+    TextView[] buttons=new TextView[sizes.length];
+    for(int i=0;i<sizes.length;i++){
+        final int index=i;
+        TextView b=button(sizes[i],CARD,()->{
+            pendingSize=index;
+            highlight(buttons);
+            resizeGrid(index);
+        });
+        b.setTextSize(14);
+        b.setPadding(dp(2),dp(4),dp(2),dp(4));
+        buttons[i]=b;
+        flex(choices,b);
+        if(i+1<sizes.length)gap(choices,4);
+    }
+    pendingSize=sizeIndex();
+    highlight(buttons);
+    sizePanel.addView(choices,-1,-2);
+    gap(sizePanel,5);
+    LinearLayout actions=line(false);
+    flex(actions,button("Zrušit",CARD,()->endPreview(false)));
+    gap(actions,8);
+    flex(actions,button("Uložit",MINT,()->endPreview(true)));
+    sizePanel.addView(actions,-1,-2);
+    root.addView(sizePanel,-1,-2);
+ }
+ void highlight(TextView[] buttons){
+    for(int i=0;i<buttons.length;i++){
+        boolean active=i==pendingSize;
+        buttons[i].setSelected(active);
+        buttons[i].setBackground(bg(active?GOLD:CARD,16));
+        buttons[i].setTextColor(active?BG:WHITE);
+    }
+ }
+ void resizeGrid(int index){
+    int first=grid.getFirstVisiblePosition();
+    grid.setColumnWidth(dp(Preview.width(index)));
+    grid.requestLayout();
+    grid.setSelection(first);
+ }
+ void endPreview(boolean saveSize){
+    if(sizePanel==null)return;
+    if(saveSize)prefs.edit().putInt("previewSize",pendingSize).apply();
+    else resizeGrid(sizeIndex());
+    root.removeView(sizePanel);
+    sizePanel=null;
+    head.setVisibility(View.VISIBLE);
+    searchRow.setVisibility(View.VISIBLE);
+    root.requestFocus();
  }
  AlertDialog parent;
  EditText digits(String hint){
@@ -201,6 +245,8 @@ public class Library extends Activity {
             dirs.add(new String[]{DocumentsContract.getTreeDocumentId(tree),""});
             while(!dirs.isEmpty()&&token==generation){
                 String[] dir=dirs.removeFirst();if(!seen.add(dir[0]))continue;
+                int start=items.size();
+                Map<String,String> art=new HashMap<>();
                 Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,dir[0]);
                 try(Cursor c=getContentResolver().query(children,new String[]{Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_MIME_TYPE},null,null,null)){
                     if(c==null){error=true;continue;}
@@ -208,9 +254,15 @@ public class Library extends Activity {
                         String id=c.getString(0),name=c.getString(1),mime=c.getString(2);
                         if(name==null||name.startsWith(".")||id==null)continue;
                         if(Document.MIME_TYPE_DIR.equals(mime))dirs.add(new String[]{id,name});
+                        else if(name.toLowerCase(Locale.ROOT).matches(".*[.](jpg|jpeg|png|webp)"))
+                            art.put(name.toLowerCase(Locale.ROOT),DocumentsContract.buildDocumentUriUsingTree(tree,id).toString());
                         else if(Titles.video(name,mime))items.add(new Movie(DocumentsContract.buildDocumentUriUsingTree(tree,id),name,dir[1]));
                     }
                 }catch(Exception e){error=true;}
+                for(int i=start;i<items.size();i++){
+                    Movie movie=items.get(i);
+                    movie.art=Covers.find(art,movie.filename);
+                }
             }
             Collections.sort(items,(a,b)->a.match.compareTo(b.match));
         }catch(Exception e){error=true;}
@@ -248,7 +300,8 @@ public class Library extends Activity {
         title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setPadding(dp(6),0,dp(6),0);
         title.setMinHeight(dp(52));addView(title,-1,-2);
         resume.setPadding(0,0,0,dp(8));addView(resume,-1,-2);
-        setOnClickListener(v->play(item));star.setOnClickListener(v->{
+        setOnClickListener(v->{if(sizePanel==null)play(item);});star.setOnClickListener(v->{
+            if(sizePanel!=null)return;
             prefs.edit().putBoolean("star"+item.key,!fav(item)).apply();filter();
         });
     }
@@ -259,21 +312,70 @@ public class Library extends Activity {
         Bitmap b=cache.get(m.key);
         if(b!=null){show(b);return;}
         cover.setScaleType(ImageView.ScaleType.CENTER_INSIDE);cover.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+        int token=generation;
         images.execute(()->{
-            if(item!=m)return;
-            MediaMetadataRetriever r=new MediaMetadataRetriever();
-            try{
-                r.setDataSource(Library.this,m.uri);
-                Bitmap raw=Build.VERSION.SDK_INT>=27?r.getScaledFrameAtTime(4000000,2,480,270):r.getFrameAtTime(4000000,2);
-                if(raw==null)return;
-                float scale=Math.min(1f,480f/Math.max(raw.getWidth(),raw.getHeight()));
-                Bitmap small=Bitmap.createScaledBitmap(raw,Math.max(1,(int)(raw.getWidth()*scale)),Math.max(1,(int)(raw.getHeight()*scale)),true);
-                if(raw!=small)raw.recycle();
-                cache.put(m.key,small);runOnUiThread(()->{if(item==m)show(small);});
-            }catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}
+            if(item!=m||token!=generation)return;
+            Bitmap result=readCover(m.art);
+            if(result==null)result=sample(m,token);
+            final Bitmap chosen=result;
+            if(chosen!=null)runOnUiThread(()->{
+                if(token!=generation)return;
+                cache.put(m.key,chosen);
+                if(item==m)show(chosen);
+            });
         });
     }
-    void show(Bitmap b){cover.setScaleType(ImageView.ScaleType.CENTER_CROP);cover.setImageBitmap(b);}
+    Bitmap sample(Movie m,int token){
+        MediaMetadataRetriever r=new MediaMetadataRetriever();
+        Bitmap best=null;
+        double high=-1;
+        try{
+            r.setDataSource(Library.this,m.uri);
+            long ms=0;
+            try{ms=Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));}
+            catch(NumberFormatException ignored){}
+            for(int percent:new int[]{32,55,18,72,43}){
+                if(item!=m||token!=generation)break;
+                long at=ms>0?ms*10L*percent:percent*500000L;
+                try{
+                    Bitmap raw=Build.VERSION.SDK_INT>=27?r.getScaledFrameAtTime(at,2,480,270):r.getFrameAtTime(at,2);
+                    if(raw==null)continue;
+                    float ratio=Math.min(1f,480f/Math.max(raw.getWidth(),raw.getHeight()));
+                    Bitmap small=Bitmap.createScaledBitmap(raw,Math.max(1,(int)(raw.getWidth()*ratio)),Math.max(1,(int)(raw.getHeight()*ratio)),true);
+                    if(raw!=small)raw.recycle();
+                    Bitmap probe=Bitmap.createScaledBitmap(small,32,18,true);
+                    int[] pixels=new int[32*18];
+                    probe.getPixels(pixels,0,32,0,0,32,18);
+                    if(probe!=small)probe.recycle();
+                    double score=Covers.score(pixels);
+                    if(score>high){
+                        if(best!=null)best.recycle();
+                        best=small;high=score;
+                    }else small.recycle();
+                    if(high>85)break;
+                }catch(RuntimeException ignored){}
+            }
+        }catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}
+        return best;
+    }
+    void show(Bitmap b){cover.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.setImageBitmap(b);}
+ }
+ Bitmap readCover(String path){
+    if(path==null)return null;
+    try{
+        Uri uri=Uri.parse(path);
+        BitmapFactory.Options opts=new BitmapFactory.Options();
+        opts.inJustDecodeBounds=true;
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+            BitmapFactory.decodeStream(in,null,opts);
+        }
+        if(opts.outWidth<=0||opts.outHeight<=0)return null;
+        opts.inJustDecodeBounds=false;opts.inSampleSize=1;
+        while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>800)opts.inSampleSize*=2;
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+            return BitmapFactory.decodeStream(in,null,opts);
+        }
+    }catch(Exception ignored){return null;}
  }
  final BaseAdapter cards=new BaseAdapter(){
     public int getCount(){return shown.size();}
@@ -351,11 +453,13 @@ public class Library extends Activity {
     if(v!=null){v.removeCallbacks(clock);v.removeCallbacks(hide);v.stopPlayback();}
  }
  public void onBackPressed(){
+    if(sizePanel!=null){endPreview(false);return;}
     if(video!=null)finishMovie(false);
     else if(favorites||!query.isEmpty()){favorites=false;search.setText("");filter();}
     else finish();
  }
  protected void onPause(){
+    endPreview(false);
     if(video!=null){save();video.pause();reveal();}
     super.onPause();
  }
