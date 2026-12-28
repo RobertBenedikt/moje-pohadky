@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cz.pohadky.mujkoutek" android:versionCode="1" android:versionName="1.0">
+<uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34"/>
+<application android:allowBackup="false" android:label="Moje pohádky" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.NoActionBar">
+<activity android:name=".Library" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout" android:windowSoftInputMode="adjustResize">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+</activity></application></manifest>
