@@ -32,9 +32,14 @@ public class Library extends Activity {
  final LruCache<String,Bitmap> cache=new LruCache<>(32);
  final ArrayList<Movie> all=new ArrayList<>(),shown=new ArrayList<>();
  static class Movie{
-    String title,key,folder,match,filename,art;Uri uri;
+    volatile String title;
+    String key,folder,match,filename,art;Uri uri;
     Movie(Uri u,String name,String dir){
-        filename=name;uri=u;key=u.toString();title=Titles.name(name);folder=dir;match=Titles.fold(title+" "+dir);
+        filename=name;uri=u;key=u.toString();folder=dir;
+    }
+    void rename(String value){
+        title=Titles.display(filename,value);
+        match=Titles.searchIndex(title,filename,folder);
     }
  }
  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -346,15 +351,16 @@ public class Library extends Activity {
             if(token!=generation||Thread.currentThread().isInterrupted())return;
             boolean requested=false;
             try{
+                String lookupTitle=m.title;
                 String selected=prefs.getString(chosenKey(m),null);
-                File file=selected==null?new File(dir,Online.id(m.title)):chosenFile(m);
+                File file=selected==null?new File(dir,Online.id(lookupTitle)):chosenFile(m);
                 if(selected==null&&m.art!=null)h.local++;
-                else if(selected==null&&!Titles.lookupAllowed(m.title))h.missing++;
+                else if(selected==null&&!Titles.lookupAllowed(lookupTitle))h.missing++;
                 else if(Online.fresh(file)){
                     if(file.length()>0)h.stored++;else h.missing++;
                 }else{
                     requested=true;
-                    byte[] data=selected==null?Online.download(m.title):Online.picture(selected);
+                    byte[] data=selected==null?Online.download(lookupTitle):Online.picture(selected);
                     if(token!=generation)return;
                     synchronized(Online.class){
                         if(selected==null||selected.equals(prefs.getString(chosenKey(m),null))){
@@ -393,7 +399,7 @@ public class Library extends Activity {
         String term=Titles.fold(q.getText().toString().trim());
         matches.clear();rows.setNotifyOnChange(false);rows.clear();
         for(Movie m:all)if(m.match.contains(term)){
-            matches.add(m);rows.add(m.filename+(m.folder.isEmpty()?"":" · "+m.folder));
+            matches.add(m);rows.add(m.title+" · "+m.filename+(m.folder.isEmpty()?"":" · "+m.folder));
         }
         rows.notifyDataSetChanged();
     };
@@ -407,23 +413,61 @@ public class Library extends Activity {
         .setNegativeButton("Zavřít",null).show();
     list.setOnItemClickListener((v,row,i,id)->{
         if(!unlocked()){lockParent();return;}
-        parent.dismiss();findPicture(matches.get(i));
+        parent.dismiss();findPicture(matches.get(i),false);
     });
  }
- void findPicture(Movie m){
+ void saveTitle(Movie m,String value){
+    if(!unlocked()){lockParent();return;}
+    String key="title:"+m.key;
+    if(value.isEmpty()||value.equals(Titles.name(m.filename)))prefs.edit().remove(key).apply();
+    else prefs.edit().putString(key,value).apply();
+    m.rename(value);
+    cache.remove(m.key);
+    Collections.sort(all,(a,b)->a.match.compareTo(b.match));
+    filter();
+    int index=shown.indexOf(m);
+    if(index>=0)grid.setSelection(index);
+ }
+ void findPicture(Movie m,boolean direct){
+    if(!unlocked()||sizePanel!=null)return;
+    if(loading){toast("Počkej na načtení knihovny.");return;}
     LinearLayout panel=line(true);panel.setPadding(dp(12),0,dp(12),0);
     EditText title=new EditText(this);title.setSingleLine(true);title.setText(m.title);
     title.setHint("Název a případně rok");title.setSelectAllOnFocus(true);
     title.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(150)});
     panel.addView(title,-1,-2);
+    LinearLayout edit=line(false);
+    TextView save=button("Uložit název",MINT,()->{
+        String value=title.getText().toString().trim();
+        if(value.isEmpty()){title.setError("Zadej název");return;}
+        if(!unlocked()){lockParent();return;}
+        saveTitle(m,value);
+        toast("Název uložen v knihovně.");
+    });
+    TextView reset=button("Obnovit název",CARD,()->{
+        if(!unlocked()){lockParent();return;}
+        saveTitle(m,"");
+        title.setText(m.title);
+        toast("Obnoven název ze souboru.");
+    });
+    save.setTextSize(14);reset.setTextSize(14);
+    flex(edit,save);gap(edit,6);flex(edit,reset);panel.addView(edit,-1,-2);
     TextView note=text("Hledat odešle zadaný název přes KlikTel do TMDB. Kliknutím na obrázek ho uložíš jen pro toto video.",14,WHITE);
     panel.addView(note,-1,-2);
     LinearLayout rows=line(true);ScrollView sc=new ScrollView(this);sc.addView(rows);
-    panel.addView(sc,-1,dp(260));
+    panel.addView(sc,-1,Math.min(dp(280),getResources().getDisplayMetrics().heightPixels/3));
     AlertDialog dialog=new AlertDialog.Builder(this).setTitle(m.filename).setView(panel)
-        .setPositiveButton("Hledat",null).setNeutralButton("Původní",null)
-        .setNegativeButton("Zpět",(d,i)->pickMovie()).create();
+        .setPositiveButton("Hledat",null).setNeutralButton("Původní obal",null)
+        .setNegativeButton(direct?"Zavřít":"Zpět",(d,i)->{if(!direct&&unlocked())pickMovie();}).create();
     parent=dialog;dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);dialog.setOnDismissListener(d->selectionId++);dialog.show();
+    title.addTextChangedListener(new android.text.TextWatcher(){
+        public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+        public void onTextChanged(CharSequence s,int a,int b,int c){
+            selectionId++;rows.removeAllViews();
+            note.setText("Hledat odešle dotaz přes KlikTel do TMDB. Název se uloží samostatně.");
+        }
+        public void afterTextChanged(android.text.Editable e){}
+    });
     dialog.getButton(-3).setOnClickListener(v->saveSelection(m,null,null,dialog));
     Runnable searchNow=()->{
         if(!unlocked()){lockParent();return;}
@@ -549,6 +593,7 @@ public class Library extends Activity {
                 }catch(Exception e){error=true;}
                 for(int i=start;i<items.size();i++){
                     Movie movie=items.get(i);
+                    movie.rename(prefs.getString("title:"+movie.key,null));
                     movie.art=Covers.find(art,movie.filename);
                 }
             }
@@ -588,6 +633,11 @@ public class Library extends Activity {
         title.setLines(2);title.setEllipsize(android.text.TextUtils.TruncateAt.END);title.setPadding(dp(6),0,dp(6),0);
         title.setMinHeight(dp(52));addView(title,-1,-2);
         resume.setPadding(0,0,0,dp(8));addView(resume,-1,-2);
+        setOnLongClickListener(v->{
+            if(!unlocked()||sizePanel!=null||item==null)return false;
+            findPicture(item,true);
+            return true;
+        });
         setOnClickListener(v->{if(sizePanel==null)play(item);});star.setOnClickListener(v->{
             if(sizePanel!=null)return;
             prefs.edit().putBoolean("star"+item.key,!fav(item)).apply();filter();

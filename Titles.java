@@ -6,6 +6,13 @@ class Titles {
     return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT);
  }
  static String name(String s){return s.replaceFirst("\\.[^.]+$","").replace('_',' ').trim();}
+ static String display(String filename,String custom){
+    String value=custom==null?"":custom.trim();
+    return value.isEmpty()?name(filename):value;
+ }
+ static String searchIndex(String title,String filename,String folder){
+    return fold(title+" "+folder+" "+filename+" "+name(filename));
+ }
  static boolean video(String s,String mime){
     return mime!=null&&mime.startsWith("video/")||s.matches("(?i).*\\.(mp4|m4v|webm|mkv|avi|mov|3gp|ts|mpeg|mpg)$");
  }

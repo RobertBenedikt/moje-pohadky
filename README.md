@@ -1,6 +1,6 @@
-# Moje pohádky 1.4
+# Moje pohádky 1.5
 
-[Stáhnout Moje pohádky 1.4 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
+[Stáhnout Moje pohádky 1.5 pro Android](https://raw.githubusercontent.com/RobertBenedikt/moje-pohadky/main/Pohadky.apk)
 
 Android 6 a novější. Otevři Nastavit knihovnu, nastav čtyřmístný PIN a potvrď ho. Vyber konkrétní složku s pohádkami na SD kartě a potvrď Použít tuto složku. Na nových verzích Androidu nelze vybrat kořen karty.
 
@@ -9,6 +9,14 @@ Klepnutím na obrázek spustíš video. Hvězdička na obrázku ukládá oblíbe
 Podrž název Moje pohádky a zadej PIN pro změnu složky nebo PINu. PIN chrání nastavení uvnitř aplikace. Při zapomenutí PINu vymazání dat aplikace obnoví úvodní nastavení a smaže oblíbené a pozice. Videa na kartě zůstanou.
 
 Podpora závisí na kodecích zařízení. Doporučený formát je MP4 s H.264 a AAC.
+
+## Verze 1.5 – název a obal přímo z knihovny
+
+Po zadání PINu zavřete rodičovskou nabídku. Dokud svítí otevřený zámek, podržte obrázek pohádky. Otevře se vyhledávání obalu přímo pro vybrané video. Krátké kliknutí dál spouští přehrávání.
+
+Například místo VID 001 napište Prasátko Peppa S01E01 a klikněte na **Uložit název**. Pro výběr obrázku klikněte na **Hledat** a vyberte obal. Samotné hledání název nemění. Při zapnuté automatice se nový název použije při příštím načtení knihovny. Ručně vybraný obrázek má nadále přednost.
+
+**Obnovit název** vrátí pojmenování odvozené ze souboru. **Původní obal** zruší pouze ručně vybraný obrázek. Videa se nepřejmenovávají. Hledání v knihovně zná oba názvy. Oblíbené i místo přerušení zůstávají spojené s původním videem.
 
 ## Verze 1.4 – Luna, ruční obaly a rodičovský zámek
 

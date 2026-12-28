@@ -23,6 +23,14 @@ class Test {
         }
     }
     assert Preview.height(320,78)==180;
+    String original="VID_001.mp4";
+    String renamed=Titles.display(original,"  Prasátko Peppa S01E01  ");
+    assert renamed.equals("Prasátko Peppa S01E01");
+    assert Titles.lookupAllowed(renamed)&&!Titles.lookupAllowed(Titles.display(original,null));
+    String idx=Titles.searchIndex(renamed,original,"Složka");
+    assert idx.contains("prasatko")&&idx.contains("vid_001")&&idx.contains("vid 001")&&idx.contains("slozka");
+    assert Titles.display(original,"  ").equals("VID 001");
+    assert Titles.display(original,null).equals("VID 001");
     assert Titles.fold("ŽLUŤOUČKÝ Kůň").equals("zlutoucky kun");
     assert Titles.name("Díl_1.MP4").equals("Díl 1");
     assert Titles.video("abc.MKV",null);
