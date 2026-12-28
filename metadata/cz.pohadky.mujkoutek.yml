@@ -5,6 +5,6 @@ WebSite: https://github.com/RobertBenedikt/moje-pohadky
 Name: Moje pohádky
 Summary: Obrázková knihovna místních videí pro děti
 Description: |-
-  Vybírejte pohádky podle náhledů, hledejte bez diakritiky a označte oblíbené hvězdičkou. Přehrávač si pamatuje místo přerušení. Rodič vybere složku na SD kartě nebo v telefonu. Sovička Luna provází děti knihovnou. Pro změnu velikosti náhledů nebo složky podržte název aplikace a zadejte PIN. Velikost si můžete hned vyzkoušet. Aplikace umí zobrazit místní obaly a vybrat snímek z videa. Rodič může zapnout automatické obaly z TMDB. Názvy se pak hledají přes KlikTel. Luna ukazuje průběh hledání a na závěr shrne výsledky. Po odemčení podržte obrázek pohádky pro úpravu názvu nebo výběr jiného obalu. Název souboru zůstane stejný. Nastavení se po pěti minutách zamkne. Přehrávání funguje i offline.
-CurrentVersion: '1.5'
-CurrentVersionCode: 6
+  Vybírejte pohádky podle náhledů, hledejte bez diakritiky a označte oblíbené hvězdičkou. Přehrávač si pamatuje místo přerušení. Rodič vybere složku na SD kartě nebo v telefonu. Sovička Luna provází děti knihovnou. Pro změnu velikosti náhledů nebo složky podržte název aplikace a zadejte PIN. Velikost si můžete hned vyzkoušet. Aplikace umí zobrazit místní obaly a vybrat snímek z videa. Rodič může zapnout automatické obaly z TMDB. Názvy se pak hledají přes KlikTel. Luna ukazuje průběh hledání a na závěr shrne výsledky. Po odemčení podržte obrázek pohádky pro úpravu názvu nebo výběr jiného obalu. Název souboru zůstane stejný. Nastavení se po pěti minutách zamkne. Přehrávání funguje i offline. Volba Z videa trvale upřednostní snímek před obalem z TMDB. Aplikace si vytvořené snímky ukládá pro rychlejší procházení.
+CurrentVersion: '1.6'
+CurrentVersionCode: 7
